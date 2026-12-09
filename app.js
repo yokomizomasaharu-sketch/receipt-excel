@@ -4078,7 +4078,7 @@
     return '<div class="card span2">' +
       '<div class="card-title"><span>1️⃣ 決算書 1ページ目（損益計算書）</span><span class="count">青字が入れる額</span></div>' +
       diffNote +
-      '<div class="sum-wrap"><table class="sum"><thead><tr><th style="width:42%">科目</th><th style="width:30%">入れる額</th><th style="width:15%">経費帳</th><th style="width:13%">差</th></tr></thead><tbody>' +
+      '<div class="sum-wrap"><table class="sum"><thead><tr><th style="width:40%">科目</th><th style="width:26%">入れる額</th><th style="width:18%">経費帳</th><th style="width:16%">差</th></tr></thead><tbody>' +
       '<tr><td><b>売上（収入）金額</b><span class="sum-note">売上先2件・月別は2ページ目</span></td>' +
       sumAmtCell(sim.sales, 'strong', '<button type="button" class="copy-btn sum-copy" data-copy="' + Math.round(sim.sales) + '">⧉</button>') +
       '<td class="sum-amt sub">同額</td><td class="sum-amt">—</td></tr>' +
