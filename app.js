@@ -305,6 +305,7 @@
     renderFilings();
     renderMyna();
     renderGuide();
+    renderSummary();
   }
 
   function renderModeChrome() {
@@ -314,16 +315,18 @@
       tax: ['🧾 領収書スキャン', '撮影するだけで自動で表に整理・Excel出力'],
       trip: ['🇰🇷 ソウル旅行 費用', '11/14〜15 1泊2日｜現地レシートを読み取って総額を自動集計'],
       risk: ['🛡️ 税務リスク診断', '調査で指摘されやすい項目を自動で洗い出し・源泉徴収票と損益通算'],
+      summary: ['📤 e-Tax転記サマリー', '決算書1〜4ページと確定申告書に入れる額を、画面順にコピー'],
       guide: ['🖥️ PC版e-Tax 入力ナビ', 'PCの画面どおりに進める・数字をコピー・マイナポータル連携']
     };
     var t = titles[m] || titles.tax;
     $('appTitle').textContent = t[0];
     $('appSubtitle').textContent = t[1];
 
-    $('viewLedger').classList.toggle('hidden', m === 'risk' || m === 'guide');
+    $('viewLedger').classList.toggle('hidden', m === 'risk' || m === 'guide' || m === 'summary');
     $('viewRisk').classList.toggle('hidden', m !== 'risk');
+    $('viewSummary').classList.toggle('hidden', m !== 'summary');
     $('viewGuide').classList.toggle('hidden', m !== 'guide');
-    $('stickyBar').classList.toggle('hidden', m === 'risk' || m === 'guide');
+    $('stickyBar').classList.toggle('hidden', m === 'risk' || m === 'guide' || m === 'summary');
     $('yearBar').classList.toggle('hidden', trip);
 
     $('rateCard').classList.toggle('hidden', !trip);
@@ -1439,13 +1442,14 @@
     if (!y) y = state.year;
     var list = assetsOf(y);
     var tsRows = depTaxsnapRows(y);
-    var out = { count: list.length, cost: 0, ordinary: 0, expense: 0, taxsnap: 0, diff: 0, missing: [], rows: [], overridden: 0 };
+    var out = { count: list.length, cost: 0, ordinary: 0, expense: 0, taxsnap: 0, diff: 0, missing: [], rows: [], overridden: 0, end: 0 };
     list.forEach(function (a) {
       var c = depCalc(a, y);
       var ts = depTaxsnapFor(a, tsRows);
       out.cost += c.cost;
       out.ordinary += c.ordinary;
       out.expense += c.expense;
+      if (c.method !== '対象外（消耗品費）') out.end += Number(c.bookEnd) || 0;
       if (!c.cost) out.missing.push(a.name || '（名称未入力）');
       if (c.override) out.overridden += 1;
       out.rows.push({ a: a, c: c, taxsnap: ts });
@@ -1687,10 +1691,10 @@
     };
   }
 
-  function computeSim() {
+  function computeSim(opts) {
     var y = state.year;
     var sales = salesOf(y);
-    var tot = totalsForYear(y);
+    var tot = (opts && opts.adopted) ? adoptedTotals(y) : totalsForYear(y);
     var blue = blueOf(y);
     var beforeBlue = sales - tot.expenses - tot.dokujuu;
     /* 青色申告特別控除は所得金額を限度とする（控除で赤字は作れない） */
@@ -2708,7 +2712,8 @@
       '<td data-label="事業専用割合">' + depField(a, 'bizPct', 'number', '', '100') + '</td>' +
       '<td data-label="本年分の必要経費算入額" class="num calc"><span class="dep-calc" data-outof="' + esc(a.id) + ':expense" style="color:#0284c7;">' + (c.cost ? yen(c.expense) : '—') + '</span></td>' +
       '<td data-label="期末未償却残高" class="num calc"><span class="dep-calc" data-outof="' + esc(a.id) + ':bookEnd">' + (c.cost ? yen(c.bookEnd) : '—') + '</span></td>' +
-      '<td data-label="メモ">' + depField(a, 'memo', 'text', 'memo', '摘要（例：措置法28条の2）') + '</td>' +
+      '<td data-label="摘要"><div class="dep-memo-row">' + depField(a, 'memo', 'text', 'memo', '摘要（例：措置法28条の2）') +
+      '<button type="button" class="copy-btn" data-depact="copy" data-id="' + esc(a.id) + '" aria-label="この行をコピー">⧉</button></div></td>' +
       '</tr>' + depNoteRowHTML(r);
   }
 
@@ -2735,9 +2740,9 @@
     }
     box.innerHTML = depSummaryHTML(s) +
       '<div class="dep-wrap"><table class="dep"><thead><tr>' +
-      '<th>資産の名称等</th><th>取得年月日</th><th>取得価額</th><th>償却方法</th><th>耐用年数</th><th>償却率</th><th>本年中の<br>償却期間</th><th>本年分の<br>普通償却費</th><th>事業専用<br>割合(%)</th><th>本年分の必要<br>経費算入額</th><th>期末未<br>償却残高</th><th>メモ</th>' +
+      '<th>資産の名称等</th><th>取得年月日</th><th>取得価額</th><th>償却方法</th><th>耐用年数</th><th>償却率</th><th>本年中の<br>償却期間</th><th>本年分の<br>普通償却費</th><th>事業専用<br>割合(%)</th><th>本年分の必要<br>経費算入額</th><th>期末未<br>償却残高</th><th>摘要</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>' +
-      '<div class="scroll-hint">📱 スマホでは横にスクロールできます（各項目の見出しは左に出ます）。</div>' +
+      '<div class="scroll-hint">🖥️ 表が入りきらないときは横にスクロールできます（スマホは1資産＝カード表示で、見出しが左に出ます）。</div>' +
       '<div class="dep-actions">' +
       '<button class="btn-ghost" data-depact="add">＋ 資産を追加</button>' +
       '<button class="btn-ghost" data-depact="copyall">⧉ 台帳をTSVで全部コピー</button>' +
@@ -2777,7 +2782,6 @@
     var el = document.querySelector('[data-row="' + a.id + '"] [data-f="name"]');
     if (el) el.focus();
   }
-
   /* レシート（経費）保存時の固定資産台帳への登録提案。
      10万円以上の備品は全額経費ではなく減価償却が原則なので、高額な領収書では台帳登録を促す。 */
   function guessAssetLife(name) {
@@ -2814,6 +2818,43 @@
       toast('固定資産台帳に「' + name + '」を登録しました（税務診断タブで確認してください）');
     });
   }
+
+  /* WebView等で window.confirm が表示されない（自動キャンセルされる）環境向けの画面内確認ダイアログ */
+  function confirmInPage(message) {
+    return new Promise(function (resolve) {
+      var old = document.getElementById('inpage-confirm');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var wrap = document.createElement('div');
+      wrap.id = 'inpage-confirm';
+      wrap.setAttribute('style', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;');
+      var box = document.createElement('div');
+      box.setAttribute('style', 'background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3);');
+      var txt = document.createElement('div');
+      txt.setAttribute('style', 'white-space:pre-wrap;font-size:14px;line-height:1.6;margin-bottom:14px;');
+      txt.textContent = message;
+      var row = document.createElement('div');
+      row.setAttribute('style', 'display:flex;gap:10px;justify-content:flex-end;');
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'キャンセル';
+      cancel.setAttribute('style', 'padding:10px 16px;border-radius:10px;border:1px solid #ccc;background:#f5f5f5;font-size:14px;');
+      var ok = document.createElement('button');
+      ok.type = 'button';
+      ok.textContent = 'OK';
+      ok.setAttribute('style', 'padding:10px 18px;border-radius:10px;border:0;background:#1677ff;color:#fff;font-size:14px;font-weight:700;');
+      function done(v) { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); resolve(v); }
+      cancel.addEventListener('click', function () { done(false); });
+      ok.addEventListener('click', function () { done(true); });
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) done(false); });
+      row.appendChild(cancel);
+      row.appendChild(ok);
+      box.appendChild(txt);
+      box.appendChild(row);
+      wrap.appendChild(box);
+      document.body.appendChild(wrap);
+    });
+  }
+
   function depRestore() {
   }
   function refreshDepLive(id) {
@@ -2960,13 +3001,14 @@
   }
 
   function boardP1HTML() {
-    var sim = computeSim();
+    var sim = computeSim({ adopted: true });
     var tot = totalsForYear();
+    var totA = adoptedTotals();
     var rows = [];
     rows.push(boardRowHTML('売上（収入）金額', '税務診断タブの「年間の事業売上」', sim.sales));
     FORM_CATEGORIES.forEach(function (c) {
       if (c === '専従者給与') return;
-      var v = tot.byForm[c] || 0;
+      var v = totA.byForm[c] || 0;
       if (!v) return;
       var raws = Object.keys(tot.byRaw).filter(function (raw) { return formCategoryOf(raw) === c; });
       var n = raws.reduce(function (s, raw) { return s + (tot.rawCount[raw] || 0); }, 0);
@@ -2975,8 +3017,11 @@
       if (c === '減価償却費') {
         var ds = depSummary();
         if (ds.count) {
-          src = '固定資産台帳の算入額合計 ' + yen(ds.expense) + '／経費帳は ' + yen(v) + '（差 ' + (ds.diff === 0 ? '±0' : (ds.diff > 0 ? '+' : '−') + yen(Math.abs(ds.diff))) + '）';
+          src = '固定資産台帳の算入額合計 ' + yen(ds.expense) + '／経費帳は ' + yen(ds.taxsnap) + '（差 ' + (ds.diff === 0 ? '±0' : (ds.diff > 0 ? '+' : '−') + yen(Math.abs(ds.diff))) + '）';
         }
+      }
+      if (c === '消耗品費' && totA.adj && totA.adj.consExtra) {
+        src += '／10万円未満の資産 ' + yen(totA.adj.consExtra) + 'を加算';
       }
       rows.push(boardRowHTML(c, src, v));
     });
@@ -2994,7 +3039,7 @@
   }
 
   function boardFormHTML() {
-    var sim = computeSim();
+    var sim = computeSim({ adopted: true });
     var rows = [];
     if (sim.slipCount) {
       rows.push(boardRowHTML('収入金額等「給与」', '源泉徴収票①の合計', sim.pay));
@@ -3204,42 +3249,6 @@
       toast('書き出しに失敗しました', true);
     }
   }
-  /* WebView等で window.confirm が表示されない（自動キャンセルされる）環境向けの画面内確認ダイアログ */
-  function confirmInPage(message) {
-    return new Promise(function (resolve) {
-      var old = document.getElementById('inpage-confirm');
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-      var wrap = document.createElement('div');
-      wrap.id = 'inpage-confirm';
-      wrap.setAttribute('style', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;');
-      var box = document.createElement('div');
-      box.setAttribute('style', 'background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3);');
-      var txt = document.createElement('div');
-      txt.setAttribute('style', 'white-space:pre-wrap;font-size:14px;line-height:1.6;margin-bottom:14px;');
-      txt.textContent = message;
-      var row = document.createElement('div');
-      row.setAttribute('style', 'display:flex;gap:10px;justify-content:flex-end;');
-      var cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.textContent = 'キャンセル';
-      cancel.setAttribute('style', 'padding:10px 16px;border-radius:10px;border:1px solid #ccc;background:#f5f5f5;font-size:14px;');
-      var ok = document.createElement('button');
-      ok.type = 'button';
-      ok.textContent = 'OK';
-      ok.setAttribute('style', 'padding:10px 18px;border-radius:10px;border:0;background:#1677ff;color:#fff;font-size:14px;font-weight:700;');
-      function done(v) { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); resolve(v); }
-      cancel.addEventListener('click', function () { done(false); });
-      ok.addEventListener('click', function () { done(true); });
-      wrap.addEventListener('click', function (e) { if (e.target === wrap) done(false); });
-      row.appendChild(cancel);
-      row.appendChild(ok);
-      box.appendChild(txt);
-      box.appendChild(row);
-      wrap.appendChild(box);
-      document.body.appendChild(wrap);
-    });
-  }
-
   function applyJSON(data, filename) {
     if (!data || typeof data !== 'object') throw new Error('データの形式が違います');
     if (!data.ledgers && !data.sales && !data.assets && !data.slips && !data.trip) throw new Error('このファイルには税金データが入っていません');
@@ -3810,8 +3819,8 @@
   }
 
   function copyBoardTSV() {
-    var sim = computeSim();
-    var tot = totalsForYear();
+    var sim = computeSim({ adopted: true });
+    var tot = adoptedTotals();
     var lines = ['項目\t金額'];
     lines.push('事業売上\t' + sim.sales);
     FORM_CATEGORIES.forEach(function (c) {
@@ -3908,6 +3917,425 @@
 
   /* 個人向けの初期データ（公開版ビルドでは中身が空になる） */
   function applyLocalPresets() {
+  }
+
+  /* ============================================================
+     e-Tax転記サマリー（決算書P.1〜P.4＋確定申告書）
+     ・経費帳（スプレッドシート）の数字を、e-Taxに入れる形に補正して見せる
+       ① 減価償却費：固定資産台帳の合計（3ページ目）
+       ② 消耗品費：10万円未満の資産を台帳から自動で足す
+     ・すべての金額にワンタップコピー
+     ============================================================ */
+  function adoptedTotals(y) {
+    if (!y) y = state.year;
+    var tot = totalsForYear(y);
+    var s = depSummary(y);
+    if (!s.count) { tot.adj = null; return tot; }
+    var extra = 0, list = [];
+    s.rows.forEach(function (r) {
+      if (r.c.method !== '対象外（消耗品費）') return;
+      var amt = Math.floor(r.c.cost * r.c.pct / 100);
+      extra += amt;
+      list.push({ name: r.a.name || '（名称なし）', amount: amt });
+    });
+    var byForm = Object.assign({}, tot.byForm);
+    var depBook = tot.byForm['減価償却費'] || 0;
+    var consBook = tot.byForm['消耗品費'] || 0;
+    byForm['減価償却費'] = s.expense;
+    byForm['消耗品費'] = consBook + extra;
+    return {
+      expenses: tot.expenses - depBook + s.expense + extra,
+      dokujuu: tot.dokujuu, byForm: byForm, byRaw: tot.byRaw,
+      rawCount: tot.rawCount, count: tot.count,
+      adj: {
+        depBook: depBook, depAdopted: s.expense, depDiff: s.expense - depBook,
+        consBook: consBook, consAdopted: byForm['消耗品費'], consExtra: extra,
+        depAssets: list, totalDiff: (s.expense - depBook) + extra
+      }
+    };
+  }
+
+  /* 10万円未満なのに「消耗品費」になっていない資産（注意喚起用） */
+  function smallAssetsNotExpensed(y) {
+    var out = [];
+    assetsOf(y).forEach(function (a) {
+      var c = depCalc(a, y || state.year);
+      if (!c.cost || c.cost >= 100000) return;
+      if (c.method === '対象外（消耗品費）') return;
+      out.push({ a: a, c: c });
+    });
+    return out;
+  }
+
+  /* 要確認チェックリスト（年度ごとに保存） */
+  var TAX_CHECKS = function (y) {
+    var s = depSummary(y);
+    var rf = null, eos = null, mac = null, iph = null;
+    s.rows.forEach(function (r) {
+      var n = String(r.a.name || '');
+      if (n.indexOf('RF200-800') >= 0) rf = r;
+      if (n.indexOf('EOS R10') >= 0) eos = r;
+      if (n.indexOf('MacBook') >= 0) mac = r;
+      if (n.indexOf('iPhone') >= 0) iph = r;
+    });
+    var rent = byFormOf(y, '地代家賃');
+    return [
+      { id: 'ck-blue', lv: 'S', t: '青色申告承認申請書の提出日を確認',
+        d: 'e-Taxのメッセージボックスで「青色申告承認申請書」の受信通知を開き、提出日を確認します。開業した日から2か月以内に提出していれば、その年分から青色申告できます。期限を過ぎていると、65万円控除も赤字の3年繰越も使えません。',
+        e: '期限後だと65万円控除・赤字の繰越が使えません' },
+      { id: 'ck-open', lv: 'S', t: '開業年月と、経費を計上し始めた月の整合',
+        d: '開業届の控えで開業年月日を確認します。経費を計上し始めた月が開業より前なら、その支出が事業の準備費用だと言える資料（作業記録・請求書）を用意します。',
+        e: '経費の計上時期そのものを聞かれます' },
+      { id: 'ck-slip', lv: 'S', t: '源泉徴収票2社分（退職した会社・今の会社）',
+        d: '12月〜1月に2枚を受領し、「税務診断」タブの「＋ 源泉徴収票を追加」で合算します。支払金額・給与所得控除後の金額・社会保険料・源泉徴収税額を転記します。',
+        e: '合計所得・税額・還付額が決まります' },
+      { id: 'ck-rent', lv: 'S', t: '家賃の計上漏れ（月額×12か月で確認）',
+        d: '地代家賃が月額×12か月分あるか確認します。引っ越した年は日割りと按分が入るので、足りない月がないかを見てください。' +
+           (rent ? 'この端末の地代家賃は ' + yen(rent) + ' です。' : ''),
+        e: '足りない月を足すと経費が増えます（赤字が増えます）' },
+      { id: 'ck-rf', lv: 'A', t: '望遠レンズの供用開始月',
+        d: '台帳は' + (rf ? (rf.c.months + 'ヶ月・' + yen(rf.c.expense)) : '12ヶ月') + 'で計算しています。' +
+           '事業で使い始めた月が途中なら、その月から数えます（' + (rf ? rf.c.pct + '%' : '事業割合') + 'も確認）。',
+        e: '使い始めた月から数えると償却費が減ります' },
+      { id: 'ck-eos', lv: 'A', t: 'カメラの償却期間と事業割合',
+        d: '台帳は' + (eos ? (eos.c.months + 'ヶ月・' + eos.c.pct + '%・' + yen(eos.c.expense)) : '4ヶ月・50%') + '。' +
+           (eos ? '12ヶ月・50%なら' + yen(Math.floor(Math.floor(eos.c.cost * depRateOf(eos.a)) * 50 / 100)) + '円です。' : ''),
+        e: '期間と割合で償却費が変わります' },
+      { id: 'ck-rf100', lv: 'A', t: '10万円未満の資産は消耗品費へ',
+        d: '取得価額が10万円未満の資産は、減価償却せず消耗品費で全額を経費にできます。台帳で「対象外（消耗品費）」を選ぶと、3ページ目から外れて1ページ目の消耗品費に入ります。' +
+           '一括経費は「使い始めた年」の処理が原則なので、取得した年と使った年が違うときは根拠を用意します。',
+        e: '減価償却費が減り、消耗品費が増えます' },
+      { id: 'ck-bs', lv: 'A', t: '貸借対照表（決算書4ページ目）を作る',
+        d: '65万円控除の必須書類です。工具器具備品は' + yen(depSummary(y).end) + '（未償却残高の合計）。' +
+           '現金・預金と事業主貸・借を入れて、資産合計＝負債・元入金合計にします。',
+        e: 'なければ青色申告特別控除は10万円' },
+      { id: 'ck-canon', lv: 'B', t: '売上に入れた振込の性質',
+        d: '売上（収入）金額に入れた振込のうち、キャンペーンやキャッシュバックは「売上」ではなく「雑収入」か「取得価額の減額」が自然です。売上として説明できるか、内訳を整理します。',
+        e: '売上の額と内訳が変わります' },
+      { id: 'ck-loss', lv: 'B', t: '赤字の損益通算',
+        d: '実質の売上が小さいのに経費が大きいと、税務署が「事業所得」ではなく「雑所得（業務）」と見ることがあります。その場合は給与との損益通算ができません。依頼メール・作業記録・請求書をまとめておきます。',
+        e: '通算できるかで還付額が大きく変わります' }
+    ];
+  };
+  function byFormOf(y, cat) {
+    var t = totalsForYear(y || state.year);
+    return t.byForm[cat] || 0;
+  }
+
+  function sumRowHTML(label, note, v, opts) {
+    opts = opts || {};
+    var val = Math.round(Number(v) || 0);
+    var txt = val < 0 ? '▲' + Math.abs(val).toLocaleString('ja-JP') : val.toLocaleString('ja-JP');
+    return '<tr' + (opts.total ? ' class="sum-total"' : '') + '>' +
+      '<td><b>' + esc(label) + '</b>' + (note ? '<span class="sum-note">' + esc(note) + '</span>' : '') + '</td>' +
+      '<td class="sum-amt strong">' + txt +
+      '<button type="button" class="copy-btn sum-copy" data-copy="' + val + '" aria-label="コピー">⧉</button></td>' +
+      '</tr>';
+  }
+
+  function diffCell(d, forcePlus) {
+    var v = Math.round(Number(d) || 0);
+    if (!v) return '<td class="sum-amt">—</td>';
+    return '<td class="sum-amt diff">' + ((v > 0 || forcePlus) ? '+' : '−') + Math.abs(v).toLocaleString('ja-JP') + '</td>';
+  }
+
+  function sumAmtCell(v, cls, extra) {
+    var val = Math.round(Number(v) || 0);
+    var txt = val < 0 ? '▲' + Math.abs(val).toLocaleString('ja-JP') : val.toLocaleString('ja-JP');
+    return '<td class="sum-amt ' + cls + '">' + txt + (extra || '') + '</td>';
+  }
+
+  function summaryP1HTML() {
+    var y = state.year;
+    var totB = totalsForYear(y);
+    var totA = adoptedTotals(y);
+    var sim = computeSim({ adopted: true });
+    var rows = '';
+    FORM_CATEGORIES.forEach(function (c) {
+      if (c === '専従者給与') return;
+      var a = totA.byForm[c] || 0;
+      var b = totB.byForm[c] || 0;
+      if (!a && !b) return;
+      var raws = Object.keys(totB.byRaw).filter(function (k) { return formCategoryOf(k) === c; });
+      var n = raws.reduce(function (s, k) { return s + (totB.rawCount[k] || 0); }, 0);
+      var diff = a - b;
+      rows += '<tr>' +
+        '<td><b>' + esc(c) + '</b><span class="sum-note">' + n + '件：' + esc(raws.join('・')) + '</span></td>' +
+        sumAmtCell(a, 'strong', '<button type="button" class="copy-btn sum-copy" data-copy="' + Math.round(a) + '" aria-label="コピー">⧉</button>') +
+        sumAmtCell(b, 'sub') +
+        diffCell(diff) +
+        '</tr>';
+    });
+    var adj = totA.adj || {};
+    var diffNote = adj.totalDiff
+      ? '<div class="pc-note" style="background:#fffcf3;border-color:#f2e6c9;color:#7a5316;"><b>経費帳と ' +
+        (adj.totalDiff > 0 ? '+' : '−') + yen(Math.abs(adj.totalDiff)) + ' 違います。</b>' +
+        '減価償却費を ' + yen(adj.depBook) + ' → ' + yen(adj.depAdopted) + '（3ページ目の合計）、' +
+        '消耗品費に ' + yen(adj.consExtra) + ' を加算（10万円未満の資産）。' +
+        'スプレッドシート側も同じ額にそろえると照合が楽になります。</div>'
+      : '';
+    var totalDiff = totA.expenses - totB.expenses;
+    return '<div class="card span2">' +
+      '<div class="card-title"><span>1️⃣ 決算書 1ページ目（損益計算書）</span><span class="count">青字が入れる額</span></div>' +
+      diffNote +
+      '<div class="sum-wrap"><table class="sum"><thead><tr><th style="width:42%">科目</th><th style="width:30%">入れる額</th><th style="width:15%">経費帳</th><th style="width:13%">差</th></tr></thead><tbody>' +
+      '<tr><td><b>売上（収入）金額</b><span class="sum-note">売上先2件・月別は2ページ目</span></td>' +
+      sumAmtCell(sim.sales, 'strong', '<button type="button" class="copy-btn sum-copy" data-copy="' + Math.round(sim.sales) + '">⧉</button>') +
+      '<td class="sum-amt sub">同額</td><td class="sum-amt">—</td></tr>' +
+      rows +
+      '<tr class="sum-total"><td><b>経費計</b><span class="sum-note">' + totA.count + '件</span></td>' +
+      sumAmtCell(totA.expenses, 'strong', '<button type="button" class="copy-btn sum-copy" data-copy="' + Math.round(totA.expenses) + '">⧉</button>') +
+      sumAmtCell(totB.expenses, 'sub') +
+      diffCell(totalDiff, true) +
+      '</tr>' +
+      '</tbody></table></div>' +
+      '<div class="sum-wrap" style="margin-top:10px;"><table class="sum"><thead><tr><th>損益計算</th><th>金額</th></tr></thead><tbody>' +
+      sumRowHTML('青色申告特別控除前の所得金額', '売上 − 経費', sim.beforeBlue) +
+      sumRowHTML('青色申告特別控除額', '赤字なので所得金額が限度', sim.blueApplied) +
+      sumRowHTML('所得金額（事業所得）', 'マイナスのまま申告', sim.biz, { total: true }) +
+      '</tbody></table></div>' +
+      '<div class="rate-note">売上先が2件なので「売上（収入）金額の内訳」は不要です。0の科目は空欄のまま進めてください。</div>' +
+      '</div>';
+  }
+
+  function summaryP2HTML() {
+    var y = state.year;
+    var m = monthlySales(y);
+    var cells = '';
+    for (var i = 1; i <= 12; i += 1) {
+      cells += '<div class="month-cell' + (m[i] ? '' : ' zero') + '"><div class="m">' + i + '月</div><div class="a">' + (m[i] ? Math.round(m[i]).toLocaleString('ja-JP') : '0') + '</div></div>';
+    }
+    var rb = rentBreakdown(y);
+    var rows = rb.map(function (r) {
+      return '<tr><td><b>' + esc(r.vendor) + '</b><span class="sum-note">' + r.n + '件</span></td>' +
+        '<td class="sum-amt strong">' + Math.round(r.sum).toLocaleString('ja-JP') + '</td>' +
+        '<td class="sum-cp"><button type="button" class="copy-btn" data-copy="' + Math.round(r.sum) + '">⧉</button></td></tr>';
+    }).join('');
+    var rentTotal = rb.reduce(function (s, r) { return s + r.sum; }, 0);
+    return '<div class="card span2">' +
+      '<div class="card-title"><span>2️⃣ 決算書 2ページ目（月別売上・地代家賃）</span><span class="count">' + yearLabel(y) + '</span></div>' +
+      '<div class="month-grid">' + cells + '</div>' +
+      '<div class="board-row board-total" style="margin-top:8px;"><div class="bl"><b>月別売上の合計</b><span>売上（収入）金額と一致</span></div>' +
+      '<div class="bv">' + Math.round(m.reduce(function (a, b) { return a + b; }, 0)).toLocaleString('ja-JP') + '</div>' +
+      '<button class="copy-btn" data-copy="' + Math.round(m.reduce(function (a, b) { return a + b; }, 0)) + '">⧉</button></div>' +
+      '<div class="step-board-title" style="margin-top:12px;">地代家賃の内訳（年間賃借料と算入額を分けて入力）</div>' +
+      '<div class="sum-wrap"><table class="sum"><thead><tr><th>賃借人</th><th>必要経費算入額</th><th></th></tr></thead><tbody>' + rows +
+      '<tr class="sum-total"><td><b>合計</b></td><td class="sum-amt">' + Math.round(rentTotal).toLocaleString('ja-JP') + '</td>' +
+      '<td class="sum-cp"><button type="button" class="copy-btn" data-copy="' + Math.round(rentTotal) + '">⧉</button></td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="pc-note" style="background:#fffcf3;border-color:#f2e6c9;color:#7a5316;"><b>11月・12月分の家賃が入っていません。</b>' +
+      '経費帳の地代家賃は ' + yen(rentTotal) + '。入居時の請求書どおり11月分以降も支払っているなら、月61,000円×2を記帳してください（30%按分で36,600円）。' +
+      '「年間賃借料」には満額（9月日割6,100＋10月分61,000＝67,100円）、「必要経費算入額」には按分後を入れます。</div>' +
+      '</div>';
+  }
+
+  function summaryP3HTML() {
+    var y = state.year;
+    var s = depSummary(y);
+    if (!s.count) {
+      return '<div class="card span2"><div class="card-title"><span>3️⃣ 決算書 3ページ目（減価償却費の計算）</span></div>' +
+        '<div class="empty" style="padding:14px 4px;font-size:12px;">資産が未登録です。「税務診断」タブの減価償却リストで追加してください。</div></div>';
+    }
+    var head = '<thead><tr><th>資産の名称等</th><th>取得年月</th><th>取得価額</th><th>種類等／償却方法</th><th>耐用<br>年数</th><th>償却率</th>' +
+      '<th>償却<br>期間</th><th>普通償却費</th><th>事業<br>割合</th><th>必要経費<br>算入額</th><th>未償却<br>残高</th><th>摘要</th><th></th></tr></thead>';
+    var inT = s.rows.filter(function (r) { return r.c.method !== '対象外（消耗品費）'; });
+    var outT = s.rows.filter(function (r) { return r.c.method === '対象外（消耗品費）'; });
+    function kindOf(r) {
+      if (r.c.method === '少額特例') return '中小企業者の特例対象資産';
+      if (r.c.method === '一括償却3年') return '一括償却資産';
+      return '工具器具備品';
+    }
+    function memoOf(r) {
+      if (r.c.method === '少額特例') return '（空欄で「措置法28の2」が自動）';
+      var t = (r.a.memo || '').split('。')[0];
+      return t.length > 42 ? t.slice(0, 42) + '…' : t;
+    }
+    var body = inT.map(function (r) {
+      var c = r.c, a = r.a;
+      return '<tr class="dep-row">' +
+        '<td data-label="資産の名称等"><b>' + esc(a.name || '（名称なし）') + '</b></td>' +
+        '<td data-label="取得年月" class="nowrap">' + esc(a.acquired || '—') + '</td>' +
+        '<td data-label="取得価額" class="num">' + Math.round(c.cost).toLocaleString('ja-JP') + '</td>' +
+        '<td data-label="種類等" class="tiny">' + esc(kindOf(r)) + '<br>' + esc(c.method) + '</td>' +
+        '<td data-label="耐用年数" class="num">' + esc(a.life || '—') + '</td>' +
+        '<td data-label="償却率" class="num">' + (c.rate ? c.rate.toFixed(3) : '—') + '</td>' +
+        '<td data-label="償却期間" class="num">' + esc(c.months) + '</td>' +
+        '<td data-label="普通償却費" class="num">' + Math.round(c.ordinary).toLocaleString('ja-JP') + '</td>' +
+        '<td data-label="事業割合" class="num">' + esc(c.pct) + '%</td>' +
+        '<td data-label="必要経費算入額" class="num strong">' + Math.round(c.expense).toLocaleString('ja-JP') + '</td>' +
+        '<td data-label="未償却残高" class="num">' + (c.bookEnd === '' ? '—' : Math.round(c.bookEnd).toLocaleString('ja-JP')) + '</td>' +
+        '<td data-label="摘要" class="tiny">' + esc(memoOf(r)) + '</td>' +
+        '<td data-label="コピー"><button type="button" class="copy-btn" data-copyrow="' + esc(a.id) + '" aria-label="この行をコピー">⧉</button></td>' +
+        '</tr>';
+    }).join('');
+    var sumOrd = inT.reduce(function (t, r) { return t + r.c.ordinary; }, 0);
+    var sumExp = inT.reduce(function (t, r) { return t + r.c.expense; }, 0);
+    body += '<tr class="sum-total"><td colspan="7"><b>合計</b></td><td class="num">' + Math.round(sumOrd).toLocaleString('ja-JP') + '</td>' +
+      '<td></td><td class="num">' + Math.round(sumExp).toLocaleString('ja-JP') + '</td>' +
+      '<td class="num">' + Math.round(s.end).toLocaleString('ja-JP') + '</td><td colspan="2"></td></tr>';
+    var outNote = outT.length ? '<div class="pc-note" style="background:#fffcf3;border-color:#f2e6c9;color:#7a5316;">' +
+      outT.map(function (r) {
+        return '<b>' + esc(r.a.name || '資産') + '</b> は10万円未満なので消耗品費で処理（' +
+          yen(Math.floor(r.c.cost * r.c.pct / 100)) + '）。3ページ目には載せず、1ページ目の消耗品費に入れてください。';
+      }).join('<br>') + '</div>' : '';
+    return '<div class="card span2">' +
+      '<div class="card-title"><span>3️⃣ 決算書 3ページ目（減価償却費の計算）</span><span class="count">' + inT.length + '資産・合計 ' + yen(sumExp) + '</span></div>' +
+      '<div class="dep-wrap"><table class="dep sum-dep">' + head + '<tbody>' + body + '</tbody></table></div>' + outNote +
+      '<div class="dep-actions">' +
+      '<button class="btn-ghost" data-sumact="dep">🏷️ 減価償却リストを開く</button>' +
+      '<button class="btn-ghost" data-sumact="depcopy">⧉ 3ページ目をTSVでコピー</button>' +
+      '<button class="btn-ghost" data-sumact="bs">📋 貸借対照表の残高をコピー</button>' +
+      '</div>' +
+      '<div class="rate-note">「⧉」は e-Tax の並び（名称→取得年月→取得価額→種類等→耐用年数→償却率→期間→普通償却費→事業割合→算入額→未償却残高）でコピーします。金額を直すときは「税務診断」タブの台帳で編集してください。</div>' +
+      '</div>';
+  }
+
+  function summaryBsHTML() {
+    var s = depSummary(state.year);
+    return '<div class="card">' +
+      '<div class="card-title"><span>4️⃣ 決算書 4ページ目（貸借対照表）</span><span class="count">65万円控除に必要</span></div>' +
+      '<div class="board-row"><div class="bl"><b>工具器具備品（期末）</b><span>未償却残高の合計</span></div>' +
+      '<div class="bv">' + Math.round(s.end).toLocaleString('ja-JP') + '</div>' +
+      '<button class="copy-btn" data-copy="' + Math.round(s.end) + '">⧉</button></div>' +
+      '<div class="board-row"><div class="bl"><b>現金・預金</b><span>12/31の事業用口座残高＋手元現金</span></div><div class="bv">入力</div></div>' +
+      '<div class="board-row"><div class="bl"><b>事業主貸／事業主借</b><span>私用に引き出した額／私費から払った額</span></div><div class="bv">集計</div></div>' +
+      '<div class="board-row"><div class="bl"><b>元入金</b><span>資産合計 −（買掛金＋借入金＋事業主借）の差額</span></div><div class="bv">差額</div></div>' +
+      '<div class="rate-note">資産合計と負債・元入金合計が一致すれば完成です。Excelの「04_貸借対照表P4」は元入金と差引が自動計算になります。</div>' +
+      '</div>';
+  }
+
+  function summaryFormHTML() {
+    var sim = computeSim({ adopted: true });
+    var waiting = sim.slipCount ? '' : '<div class="pc-note" style="background:#eff6fd;border-color:#c5dcef;color:#16405f;"><b>源泉徴収票（2社分）が未入力です。</b>「税務診断」タブで2枚を入れると、給与所得・所得控除・税額・還付額が自動で出ます。</div>';
+    var rows = [];
+    rows.push(sumRowHTML('所得金額等「事業所得（営業等）」', '決算書1ページ目の所得金額', sim.biz));
+    rows.push(sumRowHTML('収入金額等「給与」', sim.slipCount ? '源泉徴収票①の合計' : '源泉徴収票の受領待ち', sim.pay));
+    rows.push(sumRowHTML('所得金額等「給与所得」', sim.slipCount ? '源泉徴収票②の合計' : '受領待ち', sim.salary));
+    rows.push(sumRowHTML('合計所得金額', '給与所得＋事業所得', sim.totalIncome));
+    rows.push(sumRowHTML('所得控除の額の合計', '基礎控除' + yen(1040000) + '＋社会保険料など', sim.ded));
+    rows.push(sumRowHTML('課税される所得金額', '1,000円未満切り捨て', sim.taxable));
+    rows.push(sumRowHTML('所得税及び復興特別所得税', '課税所得が0なら0', sim.totalTax));
+    rows.push(sumRowHTML('源泉徴収税額', sim.slipCount ? '源泉徴収票④の合計' : '受領待ち', sim.withheld));
+    rows.push(sumRowHTML(sim.diff >= 0 ? '納める税金' : '還付される税金', '税額 − 源泉徴収税額', Math.abs(sim.diff), { total: true }));
+    return '<div class="card">' +
+      '<div class="card-title"><span>5️⃣ 確定申告書 第一表</span><span class="count">' + (sim.slipCount ? '源泉徴収票 ' + sim.slipCount + '枚' : '給与は未入力') + '</span></div>' +
+      waiting +
+      '<div class="sum-wrap"><table class="sum"><thead><tr><th>項目</th><th>金額</th><th></th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' +
+      '<div class="rate-note">第二表には「所得の内訳」（給与2社・事業）と住民税の徴収方法を書きます。還付は登録口座へ通常3〜4週間です。</div>' +
+      '</div>';
+  }
+
+  function summaryCheckHTML() {
+    var c = checksOf();
+    var items = TAX_CHECKS(state.year);
+    var done = items.filter(function (i) { return c[i.id]; }).length;
+    var body = items.map(function (i) {
+      var on = !!c[i.id];
+      return '<div class="ck-item' + (on ? ' on' : '') + '" data-ck="' + i.id + '">' +
+        '<button type="button" class="ck-box" aria-label="確認済みにする">' + (on ? '✓' : '') + '</button>' +
+        '<div class="ck-body"><div class="ck-top"><span class="lv lv-' + i.lv + '">' + i.lv + '</span><b>' + esc(i.t) + '</b></div>' +
+        '<div class="ck-d">' + esc(i.d) + '</div>' +
+        '<div class="ck-e">数字への影響：' + esc(i.e) + '</div></div></div>';
+    }).join('');
+    return '<div class="card span2">' +
+      '<div class="card-title"><span>⚠️ 申告前に確認すること</span><span class="count">' + done + ' / ' + items.length + ' 済</span></div>' +
+      '<div class="rate-note" style="margin-top:0;">S＝これを決めないと数字が確定しない／A＝申告前に直す／B＝説明できるようにしておく。押すとチェックが付きます。</div>' +
+      '<div class="bar" style="margin:4px 0 10px;"><i style="width:' + Math.round(done / items.length * 100) + '%"></i></div>' +
+      body + '</div>';
+  }
+
+  function summaryCatsHTML() {
+    var t = totalsForYear(state.year);
+    var rows = Object.keys(t.byRaw).sort(function (a, b) { return t.byRaw[b] - t.byRaw[a]; }).map(function (k) {
+      var pct = t.expenses ? (t.byRaw[k] / t.expenses * 100) : 0;
+      return '<tr><td><b>' + esc(k) + '</b><span class="sum-note">' + (t.rawCount[k] || 0) + '件 → 決算書「' + esc(formCategoryOf(k)) + '」</span></td>' +
+        '<td class="sum-amt strong">' + Math.round(t.byRaw[k]).toLocaleString('ja-JP') + '</td>' +
+        '<td class="sum-amt sub">' + pct.toFixed(1) + '%</td></tr>';
+    }).join('');
+    return '<div class="card span2">' +
+      '<div class="card-title"><span>📊 科目別集計（経費帳 ' + t.count + '件）</span><span class="count">' + yen(t.expenses) + '</span></div>' +
+      '<div class="sum-wrap"><table class="sum"><thead><tr><th>科目（アプリ）</th><th>金額</th><th>構成比</th></tr></thead><tbody>' + rows +
+      '<tr class="sum-total"><td><b>合計</b></td><td class="sum-amt">' + yen(t.expenses) + '</td><td class="sum-amt">100%</td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="rate-note">会議費・支払手数料は決算書では「雑費」、車両費は「旅費交通費」にまとめます。</div>' +
+      '</div>';
+  }
+
+  function summaryCopyAll() {
+    var y = state.year;
+    var A = adoptedTotals(y);
+    var sim = computeSim({ adopted: true });
+    var s = depSummary(y);
+    var m = monthlySales(y);
+    var lines = ['画面\t項目\t金額'];
+    lines.push('決算書1ページ目\t売上（収入）金額\t' + Math.round(sim.sales));
+    FORM_CATEGORIES.forEach(function (c) {
+      if (c === '専従者給与') return;
+      var v = A.byForm[c] || 0;
+      if (v) lines.push('決算書1ページ目\t' + c + '\t' + Math.round(v));
+    });
+    lines.push('決算書1ページ目\t経費計\t' + Math.round(A.expenses));
+    lines.push('決算書1ページ目\t青色申告特別控除前の所得金額\t' + Math.round(sim.beforeBlue));
+    lines.push('決算書1ページ目\t青色申告特別控除額\t' + Math.round(sim.blueApplied));
+    lines.push('決算書1ページ目\t所得金額（事業所得）\t' + Math.round(sim.biz));
+    for (var i = 1; i <= 12; i += 1) {
+      if (m[i]) lines.push('決算書2ページ目\t月別売上 ' + i + '月\t' + Math.round(m[i]));
+    }
+    rentBreakdown(y).forEach(function (r) {
+      lines.push('決算書2ページ目\t地代家賃 ' + r.vendor + '\t' + Math.round(r.sum));
+    });
+    if (s.count) {
+      lines.push('決算書3ページ目\t減価償却費の合計（必要経費算入額）\t' + Math.round(s.expense));
+      s.rows.forEach(function (r) {
+        if (r.c.method === '対象外（消耗品費）') return;
+        lines.push('決算書3ページ目\t' + (r.a.name || '') + '\t' + Math.round(r.c.expense));
+      });
+      lines.push('決算書4ページ目\t工具器具備品（期末）\t' + Math.round(s.end));
+    }
+    lines.push('確定申告書\t事業所得\t' + Math.round(sim.biz));
+    lines.push('確定申告書\t給与所得\t' + Math.round(sim.salary));
+    lines.push('確定申告書\t合計所得金額\t' + Math.round(sim.totalIncome));
+    copyText(lines.join('\n'), 'e-Tax転記用の一覧をTSVでコピーしました（' + (lines.length - 1) + '項目）');
+  }
+
+  /* この端末の実データに基づく補足（公開版では中身が空になる） */
+  function localNotesHTML() {
+    return '';
+  }
+
+  function renderSummary() {
+    var y = state.year;
+    var s = depSummary(y);
+    var totA = adoptedTotals(y);
+    var sim = computeSim({ adopted: true });
+    var b = $('sumBanner');
+    if (!b) return;
+    var diff = totA.adj ? totA.adj.totalDiff : 0;
+    b.innerHTML =
+      '<div class="kpi-grid" style="margin-bottom:10px;">' +
+      '<div class="kpi"><div class="kpi-label">売上（収入）金額</div><div class="kpi-value">' + yen(sim.sales) + '</div><div class="kpi-sub">2件｜3月40,000・8月1,683</div></div>' +
+      '<div class="kpi"><div class="kpi-label">経費計（e-Taxに入れる額）</div><div class="kpi-value">' + yen(totA.expenses) + '</div>' +
+      '<div class="kpi-sub">経費帳 ' + yen(sim.expenses) + '／差 ' + (diff > 0 ? '+' : '') + yen(diff) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">減価償却費（3ページ目）</div><div class="kpi-value" style="color:#0284c7;">' + yen(s.expense) + '</div>' +
+      '<div class="kpi-sub">' + s.rows.filter(function (r) { return r.c.method !== '対象外（消耗品費）'; }).length + '資産／経費帳 ' + yen(s.taxsnap) + '</div></div>' +
+      '<div class="kpi"><div class="kpi-label">所得金額（事業所得）</div><div class="kpi-value" style="color:#b91c1c;">' + (sim.biz < 0 ? '▲' + yen(Math.abs(sim.biz)) : yen(sim.biz)) + '</div>' +
+      '<div class="kpi-sub">赤字のまま申告・給与と損益通算</div></div>' +
+      '</div>';
+    var small = smallAssetsNotExpensed(y);
+    if (small.length) {
+      b.innerHTML += '<div class="pc-note" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;"><b>10万円未満の資産が減価償却のままです。</b>' +
+        small.map(function (x) {
+          return esc(x.a.name || '資産') + '（' + yen(x.c.cost) + '）';
+        }).join('、') + ' は消耗品費で全額経費にできます。「税務診断」タブの台帳で償却方法を「対象外（消耗品費）」に変えてください。</div>';
+    }
+    var p1 = $('sumP1'); if (p1) p1.innerHTML = summaryP1HTML();
+    var p2 = $('sumP2'); if (p2) p2.innerHTML = summaryP2HTML();
+    var p3 = $('sumP3'); if (p3) p3.innerHTML = summaryP3HTML();
+    var bs = $('sumBs'); if (bs) bs.innerHTML = summaryBsHTML();
+    var fm = $('sumForm'); if (fm) fm.innerHTML = summaryFormHTML();
+    var ck = $('sumCheck'); if (ck) ck.innerHTML = summaryCheckHTML();
+    var ct = $('sumCats'); if (ct) ct.innerHTML = summaryCatsHTML();
+    var ln = $('sumLocal'); if (ln) ln.innerHTML = localNotesHTML();
   }
 
   function switchMode(m) {
@@ -4296,7 +4724,59 @@
     if (btnReset) btnReset.addEventListener('click', resetAllData);
 
     $('btnBoardTsv').addEventListener('click', copyBoardTSV);
+    var bsTsv = $('btnSummaryTsv');
+    if (bsTsv) bsTsv.addEventListener('click', summaryCopyAll);
+    var bsGuide = $('btnSummaryGuide');
+    if (bsGuide) bsGuide.addEventListener('click', function () { switchMode('guide'); });
     $('btnBoardPrint').addEventListener('click', function () { window.print(); });
+
+    /* ---------- e-Tax転記サマリー ---------- */
+    var sumView = $('viewSummary');
+    if (sumView) {
+      sumView.addEventListener('click', function (ev) {
+        var rowBtn = ev.target.closest('[data-copyrow]');
+        if (rowBtn) {
+          var a = depFind(rowBtn.getAttribute('data-copyrow'));
+          if (a) depCopyRow(a);
+          return;
+        }
+        var cpb = ev.target.closest('[data-copy]');
+        if (cpb) {
+          var v = cpb.getAttribute('data-copy');
+          copyText(v, v + ' をコピーしました');
+          cpb.classList.add('done');
+          cpb.textContent = '✓';
+          setTimeout(function () { cpb.classList.remove('done'); cpb.textContent = '⧉'; }, 1200);
+          return;
+        }
+        var ckb = ev.target.closest('[data-ck]');
+        if (ckb) {
+          var id = ckb.getAttribute('data-ck');
+          var c = checksOf();
+          if (c[id]) delete c[id]; else c[id] = true;
+          persist();
+          var box = $('sumCheck');
+          if (box) box.innerHTML = summaryCheckHTML();
+          renderGuide();
+          return;
+        }
+        var act = ev.target.closest('[data-sumact]');
+        if (act) {
+          var k = act.getAttribute('data-sumact');
+          if (k === 'dep') {
+            switchMode('risk');
+            var el = document.getElementById('depCard');
+            if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { el.scrollIntoView(); } }
+          } else if (k === 'depcopy') {
+            depCopyAll();
+          } else if (k === 'bs') {
+            var end = Math.round(depSummary().end);
+            copyText(String(end), '工具器具備品（期末）' + yen(end) + ' をコピーしました');
+          }
+          return;
+        }
+      });
+    }
 
     $('closeBtn').addEventListener('click', closeWidget);
 
@@ -4350,6 +4830,9 @@
       return x;
     },
     sim: function () { return computeSim(); },
+    simAdopted: function () { return computeSim({ adopted: true }); },
+    adoptedTotals: function () { return adoptedTotals(); },
+    checks: function () { return TAX_CHECKS(state.year); },
     dep: function () { return depSummary(); },
     assets: function () { return assetsOf(); },
     addAsset: function (a) {

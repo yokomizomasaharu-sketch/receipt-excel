@@ -62,7 +62,7 @@
 
   /* ---------- Mode tabs ---------- */
   .mode-tabs {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
     background: var(--fill); padding: 4px; border-radius: 12px; margin-bottom: 12px;
   }
   .mode-tab {
@@ -274,6 +274,44 @@
   #toast.err { background: rgba(153,27,27,.96); }
 
   /* ============================================================
+     タブ：e-Tax転記サマリー
+     ============================================================ */
+  .sum-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 11px; }
+  table.sum { border-collapse: collapse; width: 100%; min-width: 330px; font-size: 12px; }
+  table.sum th { background: #f8fafc; font-size: 10px; color: var(--ink-2); text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 700; }
+  table.sum td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.sum tr:last-child td { border-bottom: none; }
+  table.sum .sum-amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  table.sum .sum-amt.strong { color: #0369a1; font-size: 13px; font-weight: 700; }
+  table.sum .sum-amt.sub { color: var(--ink-3); font-weight: 500; font-size: 11.5px; }
+  table.sum .sum-amt.diff { color: #b45309; font-size: 11.5px; }
+  table.sum .sum-note { display: block; font-size: 10px; color: var(--ink-3); font-weight: 500; margin-top: 2px; line-height: 1.35; }
+  table.sum .sum-cp { width: 36px; text-align: center; }
+  table.sum .sum-copy { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: 11px; margin-left: 6px; vertical-align: middle; }
+  table.sum td { word-break: keep-all; }
+  @media (max-width: 420px) {
+    table.sum { font-size: 11.5px; }
+    table.sum td { padding: 7px 6px; }
+    table.sum .sum-amt.strong { font-size: 12.5px; }
+    table.sum .sum-note { font-size: 9.5px; }
+  }
+  table.sum tr.sum-total td { background: #f1f5f9; font-weight: 700; }
+  table.sum-dep { min-width: 1060px; font-size: 10.5px; }
+  table.sum-dep td.nowrap { white-space: nowrap; }
+  .ck-item { display: flex; gap: 9px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .ck-item:last-child { border-bottom: none; }
+  .ck-box { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-top: 1px; padding: 0; }
+  .ck-item.on .ck-box { background: var(--ok); border-color: var(--ok); }
+  .ck-item.on .ck-body b { text-decoration: line-through; color: var(--ink-3); }
+  .ck-body { flex: 1; min-width: 0; }
+  .ck-top { display: flex; align-items: baseline; gap: 6px; }
+  .ck-top b { font-size: 12.5px; line-height: 1.4; }
+  .lv { flex: none; font-size: 9.5px; font-weight: 700; color: #fff; border-radius: 4px; padding: 1px 5px; }
+  .lv-S { background: #b91c1c; } .lv-A { background: #b45309; } .lv-B { background: #4b5563; }
+  .ck-d { font-size: 11px; color: var(--ink-2); line-height: 1.55; margin-top: 3px; }
+  .ck-e { font-size: 10.5px; color: #0369a1; margin-top: 3px; }
+
+  /* ============================================================
      タブ3：税務リスク診断
      ============================================================ */
   .risk-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -463,7 +501,7 @@
   .dep-kpi.amber { background: #fffcf3; border-color: #f2e6c9; }
   .dep-kpi.amber .v { color: #b45309; }
   .dep-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 11px; }
-  table.dep { border-collapse: collapse; width: 100%; min-width: 1120px; font-size: 11px; }
+  table.dep { border-collapse: collapse; width: 100%; min-width: 1246px; font-size: 11px; }
   table.dep th { background: #f8fafc; color: var(--ink-2); font-weight: 700; font-size: 9.5px; padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; line-height: 1.25; }
   table.dep td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   table.dep tr:last-child td { border-bottom: none; }
@@ -472,6 +510,8 @@
   .dep-in.name { min-width: 200px; }
   select.dep-in { min-width: 118px; }
   .dep-in.memo { min-width: 170px; }
+  .dep-memo-row { display: flex; gap: 4px; align-items: center; }
+  .dep-memo-row .copy-btn { flex: none; }
   .dep-in.money { min-width: 80px; text-align: right; }
   .dep-calc { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dep-calc.diff { color: #b45309; }
@@ -525,7 +565,7 @@
     .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .kpi.wide { grid-column: span 2; }
     .kpi.wide .kpi-value { font-size: 24px; }
-    .mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .mode-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .mode-tab { font-size: 13px; flex-direction: row; gap: 7px; min-height: 44px; }
     .mode-tab .tab-ico { font-size: 16px; }
     #viewRisk.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: start; }
@@ -583,10 +623,11 @@
 </header>
 
 <div class="mode-tabs" role="tablist">
-  <button class="mode-tab active" data-mode="tax" role="tab" aria-selected="true"><span class="tab-ico">🧾</span><span class="tab-lbl">領収書</span></button>
-  <button class="mode-tab" data-mode="trip" role="tab" aria-selected="false"><span class="tab-ico">🇰🇷</span><span class="tab-lbl">旅行費用</span></button>
-  <button class="mode-tab" data-mode="risk" role="tab" aria-selected="false"><span class="tab-ico">🛡️</span><span class="tab-lbl">税務診断</span></button>
-  <button class="mode-tab" data-mode="guide" role="tab" aria-selected="false"><span class="tab-ico">📋</span><span class="tab-lbl">e-Taxガイド</span></button>
+  <button class="mode-tab active" data-mode="tax" role="tab" aria-selected="true" title="領収書スキャン"><span class="tab-ico">🧾</span><span class="tab-lbl">領収書</span></button>
+  <button class="mode-tab" data-mode="trip" role="tab" aria-selected="false" title="旅行費用"><span class="tab-ico">🇰🇷</span><span class="tab-lbl">旅行</span></button>
+  <button class="mode-tab" data-mode="risk" role="tab" aria-selected="false" title="税務診断"><span class="tab-ico">🛡️</span><span class="tab-lbl">診断</span></button>
+  <button class="mode-tab" data-mode="summary" role="tab" aria-selected="false" title="e-Tax転記サマリー"><span class="tab-ico">📤</span><span class="tab-lbl">転記</span></button>
+  <button class="mode-tab" data-mode="guide" role="tab" aria-selected="false" title="e-Taxガイド"><span class="tab-ico">📋</span><span class="tab-lbl">ガイド</span></button>
 </div>
 
 <div class="year-bar" id="yearBar">
@@ -761,6 +802,36 @@
 </div><!-- /viewRisk -->
 
 <!-- ============================================================
+     タブ：e-Tax転記サマリー（決算書P.1〜P.4＋確定申告書）
+     ============================================================ -->
+<div id="viewSummary" class="hidden">
+
+  <div id="sumBanner"></div>
+
+  <div class="card">
+    <div class="card-title"><span>📌 この画面の使い方</span></div>
+    <div class="rate-note" style="margin-top:0;">
+      ここは<b>e-Taxに実際に入れる額</b>だけを、決算書のページ順・確定申告書の順に並べた画面です。黄色や数字の右の「⧉」を押すとコピーできます。
+      経費帳（領収書タブ）は417件の生データ、こちらは減価償却の付け替え（3ページ目の合計・10万円未満の消耗品費）を反映した数字です。
+    </div>
+    <div class="export-row" style="margin-top:8px;">
+      <button class="btn-ghost" id="btnSummaryTsv">⧉ 全部コピー（TSV）</button>
+      <button class="btn-ghost" id="btnSummaryGuide">🖥️ e-Taxガイドを開く</button>
+    </div>
+  </div>
+
+  <div id="sumCheck"></div>
+  <div id="sumP1"></div>
+  <div id="sumP2"></div>
+  <div id="sumP3"></div>
+  <div id="sumBs"></div>
+  <div id="sumForm"></div>
+  <div id="sumCats"></div>
+  <div id="sumLocal"></div>
+
+</div><!-- /viewSummary -->
+
+<!-- ============================================================
      タブ4：PC版e-Tax 画面どおり入力ナビ
      ============================================================ -->
 <div id="viewGuide" class="hidden">
@@ -855,6 +926,6 @@
 
 <script src="./vendor/xlsx.full.min.js"></script>
 <script src="./vendor/tesseract.min.js"></script>
-<script src="./app.js?v=2026-11-25a"></script>
+<script src="./app.js?v=2026-12-10a"></script>
 </body>
 </html>
