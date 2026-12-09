@@ -4303,6 +4303,20 @@
     return '';
   }
 
+  function salesBreakdownText(y) {
+    var revs = revsOf(y);
+    if (!revs.length) {
+      return sim_sales_hint();
+    }
+    var m = monthlySales(y);
+    var parts = [];
+    for (var i = 1; i <= 12 && parts.length < 3; i += 1) {
+      if (m[i]) parts.push(i + '月' + Math.round(m[i]).toLocaleString('ja-JP'));
+    }
+    return revs.length + '件｜' + parts.join('・') + (revs.length > 3 ? ' ほか' : '');
+  }
+  function sim_sales_hint() { return '内訳は未登録（合計だけでも計算できます）'; }
+
   function renderSummary() {
     var y = state.year;
     var s = depSummary(y);
@@ -4313,7 +4327,8 @@
     var diff = totA.adj ? totA.adj.totalDiff : 0;
     b.innerHTML =
       '<div class="kpi-grid" style="margin-bottom:10px;">' +
-      '<div class="kpi"><div class="kpi-label">売上（収入）金額</div><div class="kpi-value">' + yen(sim.sales) + '</div><div class="kpi-sub">2件｜3月40,000・8月1,683</div></div>' +
+      '<div class="kpi"><div class="kpi-label">売上（収入）金額</div><div class="kpi-value">' + yen(sim.sales) + '</div>' +
+      '<div class="kpi-sub">' + salesBreakdownText(y) + '</div></div>' +
       '<div class="kpi"><div class="kpi-label">経費計（e-Taxに入れる額）</div><div class="kpi-value">' + yen(totA.expenses) + '</div>' +
       '<div class="kpi-sub">経費帳 ' + yen(sim.expenses) + '／差 ' + (diff > 0 ? '+' : '') + yen(diff) + '</div></div>' +
       '<div class="kpi"><div class="kpi-label">減価償却費（3ページ目）</div><div class="kpi-value" style="color:#0284c7;">' + yen(s.expense) + '</div>' +
