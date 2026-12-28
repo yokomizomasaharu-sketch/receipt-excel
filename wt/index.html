@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="タスク帳">
+<meta name="theme-color" content="#2f6b55">
+<title>タスク帳</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --surface-2: #edf1ef;
+  --text: #16201c;
+  --muted: #617069;
+  --border: #dfe6e2;
+  --accent: #2f6b55;
+  --accent-soft: #e4efe9;
+  --danger: #c0463b;
+  --shadow: 0 1px 3px rgba(22,32,28,.06), 0 6px 20px rgba(22,32,28,.04);
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1412;
+    --surface: #171e1b;
+    --surface-2: #1f2925;
+    --text: #eef3f0;
+    --muted: #92a39b;
+    --border: #27342e;
+    --accent: #5cb08e;
+    --accent-soft: #1b2f27;
+    --danger: #e26d62;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  min-height: 100vh;
+}
+.hidden { display: none !important; }
+
+/* Lock Screen */
+.lock-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.lock-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 28px 22px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.lock-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+}
+.lock-card h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
+.lock-card p { font-size: 13px; color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+.pw-input {
+  width: 100%;
+  padding: 13px 14px;
+  font-size: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  outline: none;
+  margin-bottom: 12px;
+}
+.pw-input:focus { border-color: var(--accent); }
+.remember-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.btn {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+.btn:disabled { opacity: .6; }
+.btn-ghost {
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.err {
+  color: var(--danger);
+  font-size: 13px;
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+/* Main App */
+.app {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.topbar h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
+.topbar-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.top-actions { display: flex; gap: 8px; }
+
+.summary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.summary-num { font-size: 24px; font-weight: 700; color: var(--accent); }
+.summary-lbl { font-size: 12px; color: var(--muted); }
+.bar-wrap { flex: 1; max-width: 220px; }
+.bar-bg { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.bar-fg { height: 100%; border-radius: 99px; background: var(--accent); transition: width .25s ease; }
+
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.search-box {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  margin-bottom: 12px;
+  outline: none;
+}
+
+.list { display: flex; flex-direction: column; gap: 10px; }
+.item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 13px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  box-shadow: var(--shadow);
+}
+.item.done { opacity: .62; }
+.item.done .item-title { text-decoration: line-through; color: var(--muted); }
+.chk {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 7px;
+  border: 2px solid var(--accent);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-top: 1px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.chk.on { background: var(--accent); }
+.item-body { flex: 1; min-width: 0; }
+.item-title { font-size: 15px; font-weight: 600; line-height: 1.4; word-break: break-word; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.badge.src-slack { background: var(--accent-soft); color: var(--accent); }
+.badge.src-cal { background: #e8eef8; color: #2d5aa0; }
+@media (prefers-color-scheme: dark) {
+  .badge.src-cal { background: #1d2b44; color: #8ab4f8; }
+}
+.item-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.del-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.empty {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  border-radius: 99px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  box-shadow: 0 6px 20px rgba(0,0,0,.22);
+  cursor: pointer;
+}
+
+/* Modal */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 50;
+}
+.modal {
+  width: 100%;
+  max-width: 680px;
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+}
+.modal h2 { font-size: 17px; margin: 0 0 12px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.field input, .field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+  font-family: inherit;
+}
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+</style>
+</head>
+<body>
+
+<div id="lockScreen" class="lock-wrap">
+  <div class="lock-card">
+    <div class="lock-icon">🔒</div>
+    <h1>タスク帳</h1>
+    <p>このデータはAES-256-GCMで暗号化されています。<br>パスコードを入力すると端末内で復号されます。</p>
+    <form id="unlockForm">
+      <input id="pwInput" class="pw-input" type="password" placeholder="パスコード" autocomplete="current-password" required>
+      <label class="remember-row">
+        <input id="rememberChk" type="checkbox"> この端末でロック解除を保持する
+      </label>
+      <button id="unlockBtn" class="btn" type="submit">ロック解除</button>
+    </form>
+    <div id="lockErr" class="err"></div>
+  </div>
+</div>
+
+<div id="appScreen" class="app hidden">
+  <div class="topbar">
+    <div>
+      <h1>タスク帳</h1>
+      <div id="updatedSub" class="topbar-sub">同期: -</div>
+    </div>
+    <div class="top-actions">
+      <button id="refreshBtn" class="btn-ghost" type="button">更新</button>
+      <button id="lockBtn" class="btn-ghost" type="button">🔒 ロック</button>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div>
+      <div id="summaryNum" class="summary-num">0 / 0</div>
+      <div class="summary-lbl">完了タスク</div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-bg"><div id="barFg" class="bar-fg" style="width:0%"></div></div>
+      <div id="pctLbl" class="summary-lbl" style="text-align:right;margin-top:4px">0%</div>
+    </div>
+  </div>
+
+  <div id="chips" class="chips"></div>
+  <input id="searchBox" class="search-box" type="search" placeholder="キーワード検索…">
+  <div id="taskList" class="list"></div>
+</div>
+
+<button id="fab" class="fab hidden" type="button" aria-label="タスク追加">＋</button>
+
+<div id="modalBg" class="modal-bg hidden">
+  <div class="modal">
+    <h2>タスクを追加（端末保存）</h2>
+    <form id="addForm">
+      <div class="field">
+        <label>タイトル</label>
+        <input id="addTitle" required placeholder="やること">
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>日付</label>
+          <input id="addDate" type="date">
+        </div>
+        <div class="field">
+          <label>時間</label>
+          <input id="addTime" placeholder="例: 18:00">
+        </div>
+      </div>
+      <div class="field">
+        <label>メモ</label>
+        <textarea id="addNote" rows="2" placeholder="補足があれば"></textarea>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="cancelAdd" class="btn-ghost" type="button">キャンセル</button>
+        <button class="btn" type="submit">追加</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const LS_DONE = 'wt_pwa_done_v1';
+const LS_CUSTOM = 'wt_pwa_custom_v1';
+const LS_DEL = 'wt_pwa_del_v1';
+const LS_PW = 'wt_pwa_pw_v1';
+const SS_PW = 'wt_pwa_pw_sess_v1';
+
+let state = {
+  baseTasks: [],
+  updatedAt: '-',
+  filter: 'all',
+  query: '',
+  doneMap: loadJson(LS_DONE, {}),
+  custom: loadJson(LS_CUSTOM, []),
+  delMap: loadJson(LS_DEL, {}),
+};
+
+function loadJson(k, fb) {
+  try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb; } catch { return fb; }
+}
+function saveJson(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function fetchAndDecrypt(passphrase) {
+  const res = await fetch('./data.enc.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('暗号化データの取得に失敗しました');
+  const enc = await res.json();
+  const salt = b64ToBytes(enc.salt);
+  const iv = b64ToBytes(enc.iv);
+  const ct = b64ToBytes(enc.ct);
+
+  const encUtf8 = new TextEncoder();
+  const keyMat = await crypto.subtle.importKey('raw', encUtf8.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: enc.iter || 300000, hash: 'SHA-256' },
+    keyMat,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+function allTasks() {
+  const merged = [...state.baseTasks, ...state.custom].filter((t) => !state.delMap[t.id]);
+  return merged.map((t) => {
+    const doneOverride = state.doneMap[t.id];
+    return { ...t, done: doneOverride !== undefined ? (doneOverride ? 1 : 0) : (t.done ? 1 : 0) };
+  });
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function render() {
+  const items = allTasks();
+  const total = items.length;
+  const doneCount = items.filter((t) => t.done).length;
+  const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+  document.getElementById('updatedSub').textContent = '最終更新: ' + state.updatedAt;
+  document.getElementById('summaryNum').textContent = `${doneCount} / ${total}`;
+  document.getElementById('barFg').style.width = pct + '%';
+  document.getElementById('pctLbl').textContent = pct + '%';
+
+  const counts = {
+    all: total,
+    open: total - doneCount,
+    slack: items.filter((t) => t.source === 'slack').length,
+    cal: items.filter((t) => t.source === 'cal').length,
+    manual: items.filter((t) => t.source === 'manual').length,
+    done: doneCount,
+  };
+  const defs = [
+    ['all', `すべて (${counts.all})`],
+    ['open', `未完了 (${counts.open})`],
+    ['slack', `Slack (${counts.slack})`],
+    ['cal', `カレンダー (${counts.cal})`],
+    ['manual', `手動 (${counts.manual})`],
+    ['done', `完了 (${counts.done})`],
+  ];
+  const chipsEl = document.getElementById('chips');
+  chipsEl.innerHTML = defs.map(([k, lbl]) =>
+    `<button class="chip ${state.filter === k ? 'active' : ''}" data-f="${k}">${lbl}</button>`
+  ).join('');
+  chipsEl.querySelectorAll('.chip').forEach((b) => {
+    b.onclick = () => { state.filter = b.dataset.f; render(); };
+  });
+
+  const q = state.query.trim().toLowerCase();
+  let filtered = items.filter((t) => {
+    if (state.filter === 'open' && t.done) return false;
+    if (state.filter === 'done' && !t.done) return false;
+    if (['slack', 'cal', 'manual'].includes(state.filter) && t.source !== state.filter) return false;
+    if (q) {
+      const hay = `${t.title} ${t.note || ''} ${t.due_date || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (a.done !== b.done) return a.done - b.done;
+    const da = a.due_date || '9999-99-99';
+    const db = b.due_date || '9999-99-99';
+    return da.localeCompare(db);
+  });
+
+  const listEl = document.getElementById('taskList');
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty">該当するタスクはありません</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((t) => {
+    const srcLabel = t.source === 'slack' ? 'Slack' : (t.source === 'cal' ? 'カレンダー' : '手動');
+    const srcCls = t.source === 'slack' ? 'src-slack' : (t.source === 'cal' ? 'src-cal' : '');
+    const due = [t.due_date, t.due_time].filter(Boolean).join(' ');
+    return `<div class="item ${t.done ? 'done' : ''}">
+      <button class="chk ${t.done ? 'on' : ''}" data-toggle="${esc(t.id)}" aria-label="完了切替">${t.done ? '✓' : ''}</button>
+      <div class="item-body">
+        <div class="item-title">${esc(t.title)}</div>
+        <div class="meta">
+          <span class="badge ${srcCls}">${srcLabel}</span>
+          ${due ? `<span class="badge">📅 ${esc(due)}</span>` : ''}
+        </div>
+        ${t.note ? `<div class="item-note">${esc(t.note)}</div>` : ''}
+      </div>
+      <button class="del-btn" data-del="${esc(t.id)}" aria-label="削除">×</button>
+    </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('[data-toggle]').forEach((b) => {
+    b.onclick = () => {
+      const id = b.dataset.toggle;
+      const cur = items.find((x) => x.id === id);
+      state.doneMap[id] = cur && cur.done ? 0 : 1;
+      saveJson(LS_DONE, state.doneMap);
+      render();
+    };
+  });
+  listEl.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = () => {
+      const id = b.dataset.del;
+      if (!confirm('このタスクを画面から削除しますか？')) return;
+      state.delMap[id] = 1;
+      saveJson(LS_DEL, state.delMap);
+      render();
+    };
+  });
+}
+
+function showApp(data) {
+  state.baseTasks = Array.isArray(data.tasks) ? data.tasks : [];
+  state.updatedAt = data.updated_at || '-';
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  document.getElementById('fab').classList.remove('hidden');
+  render();
+}
+
+function lockApp() {
+  sessionStorage.removeItem(SS_PW);
+  localStorage.removeItem(LS_PW);
+  state.baseTasks = [];
+  document.getElementById('pwInput').value = '';
+  document.getElementById('lockErr').textContent = '';
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('fab').classList.add('hidden');
+  document.getElementById('lockScreen').classList.remove('hidden');
+}
+
+async function tryUnlock(pw, remember) {
+  const btn = document.getElementById('unlockBtn');
+  const err = document.getElementById('lockErr');
+  btn.disabled = true;
+  err.textContent = '';
+  try {
+    const data = await fetchAndDecrypt(pw);
+    sessionStorage.setItem(SS_PW, pw);
+    if (remember) localStorage.setItem(LS_PW, pw);
+    showApp(data);
+  } catch (e) {
+    err.textContent = 'パスコードが違うか、復号できませんでした';
+    sessionStorage.removeItem(SS_PW);
+    localStorage.removeItem(LS_PW);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('unlockForm').onsubmit = (e) => {
+  e.preventDefault();
+  tryUnlock(document.getElementById('pwInput').value, document.getElementById('rememberChk').checked);
+};
+document.getElementById('lockBtn').onclick = lockApp;
+document.getElementById('refreshBtn').onclick = async () => {
+  const pw = sessionStorage.getItem(SS_PW) || localStorage.getItem(LS_PW);
+  if (!pw) return lockApp();
+  await tryUnlock(pw, !!localStorage.getItem(LS_PW));
+};
+document.getElementById('searchBox').oninput = (e) => { state.query = e.target.value; render(); };
+
+const modalBg = document.getElementById('modalBg');
+document.getElementById('fab').onclick = () => { modalBg.classList.remove('hidden'); document.getElementById('addTitle').focus(); };
+document.getElementById('cancelAdd').onclick = () => modalBg.classList.add('hidden');
+modalBg.onclick = (e) => { if (e.target === modalBg) modalBg.classList.add('hidden'); };
+document.getElementById('addForm').onsubmit = (e) => {
+  e.preventDefault();
+  const title = document.getElementById('addTitle').value.trim();
+  if (!title) return;
+  state.custom.unshift({
+    id: 'm_' + Date.now(),
+    title,
+    source: 'manual',
+    due_date: document.getElementById('addDate').value,
+    due_time: document.getElementById('addTime').value.trim(),
+    note: document.getElementById('addNote').value.trim(),
+    done: 0,
+  });
+  saveJson(LS_CUSTOM, state.custom);
+  e.target.reset();
+  modalBg.classList.add('hidden');
+  render();
+};
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+const savedPw = sessionStorage.getItem(SS_PW) || localStorage.getItem(LS_PW);
+if (savedPw) tryUnlock(savedPw, !!localStorage.getItem(LS_PW));
+</script>
+</body>
+</html>
