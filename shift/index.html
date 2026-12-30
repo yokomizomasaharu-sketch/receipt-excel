@@ -540,7 +540,7 @@ button { font-family: inherit; }
 
     var status = 'ok';
     if (kShort > 0 || fShort > 0) status = 'help';
-    else if (ratio != null && ratio < rules.busyThreshold && ratio >= rules.busyThreshold * WARN_FACTOR) status = 'warn';
+    else if (busy === '通常' && ratio != null && ratio < rules.busyThreshold && ratio >= rules.busyThreshold * WARN_FACTOR) status = 'warn';
 
     var title;
     if (isSlot) {
