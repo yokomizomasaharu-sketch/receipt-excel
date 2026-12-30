@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="シフトチェック">
+<meta name="theme-color" content="#2f6b55">
+<title>シフトチェック</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --surface-2: #edf1ef;
+  --text: #16201c;
+  --muted: #617069;
+  --border: #dfe6e2;
+  --accent: #2f6b55;
+  --accent-soft: #e4efe9;
+  --danger: #c0463b;
+  --danger-soft: #fbe9e7;
+  --warn: #91600f;
+  --warn-soft: #fbefd9;
+  --ok: #2f7a5e;
+  --ok-soft: #e4efe9;
+  --super: #9a4a12;
+  --super-soft: #fbe6d8;
+  --help-bg: #c0463b;
+  --fill: #2f6b55;
+  --fill-2: #1f5a45;
+  --fill-fg: #ffffff;
+  --shadow: 0 1px 3px rgba(22,32,28,.06), 0 6px 20px rgba(22,32,28,.04);
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1412;
+    --surface: #171e1b;
+    --surface-2: #1f2925;
+    --text: #eef3f0;
+    --muted: #92a39b;
+    --border: #27342e;
+    --accent: #5cb08e;
+    --accent-soft: #1b2f27;
+    --danger: #e26d62;
+    --danger-soft: #3a1c19;
+    --warn: #e0a94a;
+    --warn-soft: #33280f;
+    --ok: #6cc09b;
+    --ok-soft: #1b2f27;
+    --super: #f0a878;
+    --super-soft: #3a2415;
+    --help-bg: #c7524a;
+    --fill: #2f6b55;
+    --fill-2: #265a47;
+    --fill-fg: #ffffff;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+}
+.hidden { display: none !important; }
+button { font-family: inherit; }
+
+/* ---------- Lock Screen ---------- */
+.lock-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.lock-card {
+  width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 28px 22px 22px; box-shadow: var(--shadow); text-align: center;
+}
+.lock-icon {
+  width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 16px; background: var(--fill);
+  display: flex; align-items: center; justify-content: center;
+}
+.lock-card h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
+.lock-card p { font-size: 13px; color: var(--muted); margin: 0 0 18px; line-height: 1.55; }
+.pw-input {
+  width: 100%; padding: 13px 14px; font-size: 16px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); outline: none; margin-bottom: 12px;
+}
+.pw-input:focus { border-color: var(--accent); }
+.remember-row { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.remember-row input { width: 17px; height: 17px; accent-color: var(--accent); }
+.btn { width: 100%; padding: 13px 16px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; background: var(--fill); color: var(--fill-fg); cursor: pointer; }
+.btn:disabled { opacity: .6; }
+.btn-ghost {
+  background: var(--surface-2); color: var(--text); padding: 8px 11px; border-radius: 10px;
+  border: 1px solid var(--border); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.link-btn { margin-top: 14px; background: none; border: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 4px; }
+.err { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; line-height: 1.45; }
+
+/* ---------- App ---------- */
+.app { max-width: 680px; margin: 0 auto; padding: 16px 16px 96px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.topbar h1 { font-size: 21px; margin: 0; letter-spacing: -.02em; }
+.topbar-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.top-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(145,96,15,.28);
+  border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 600; margin-bottom: 12px; line-height: 1.4;
+}
+.banner-btn {
+  flex: 0 0 auto; background: transparent; border: 1px solid currentColor; color: inherit;
+  border-radius: 8px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 9px; box-shadow: var(--shadow); }
+.kpi-num { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.kpi-lbl { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+.kpi-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.kpi.k-help .kpi-num { color: var(--danger); }
+.kpi.k-kitchen .kpi-num, .kpi.k-floor .kpi-num { color: var(--warn); }
+.kpi.k-busy .kpi-num { color: var(--accent); }
+.kpi.zero .kpi-num { color: var(--text); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; margin-bottom: 8px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto; padding: 8px 13px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.chip.active { background: var(--fill); color: var(--fill-fg); border-color: var(--fill); }
+
+.list { display: flex; flex-direction: column; gap: 10px; }
+.empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 14px; }
+
+.day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.day-head { display: flex; align-items: center; gap: 10px; padding: 11px 13px; }
+.date-box { flex: 0 0 auto; width: 50px; text-align: center; background: var(--surface-2); border-radius: 10px; padding: 5px 0 4px; }
+.date-num { display: block; font-size: 17px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+.date-wd { display: block; font-size: 11px; font-weight: 700; color: var(--muted); }
+.date-wd.wd-sat { color: #2d5aa0; }
+.date-wd.wd-hol { color: var(--danger); }
+@media (prefers-color-scheme: dark) { .date-wd.wd-sat { color: #8ab4f8; } }
+.day-title { flex: 1; min-width: 0; }
+.day-name { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.day-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.day-badges { display: flex; gap: 5px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+
+.badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.badge.b-busy { background: var(--accent-soft); color: var(--accent); }
+.badge.b-super { background: var(--super-soft); color: var(--super); }
+.badge.st-ok { background: var(--ok-soft); color: var(--ok); }
+.badge.st-warn { background: var(--warn-soft); color: var(--warn); }
+.badge.st-help { background: var(--help-bg); color: #fff; }
+
+.unit { padding: 12px 13px 13px; border-top: 1px solid var(--border); }
+.unit-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.unit-title { font-size: 13.5px; font-weight: 700; margin-right: 2px; }
+
+.staff-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.staff-chip { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; border: 1px solid transparent; }
+.staff-chip.short { background: var(--danger-soft); border-color: rgba(192,70,59,.32); }
+.sc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.sc-role { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.sc-num { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sc-num i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); }
+.sc-short { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 11px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
+.sc-need { color: var(--muted); font-weight: 600; }
+.sc-ok { color: var(--ok); }
+.staff-chip.short .sc-bad { color: var(--danger); }
+.staff-chip.short .sc-need { color: var(--danger); opacity: .8; }
+
+.reason { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+
+.minibar { display: block; width: 100%; max-width: 340px; height: auto; margin-top: 6px; }
+.minibar text { font-family: inherit; font-size: 10px; fill: var(--muted); }
+.minibar .mb-h { fill: #a9b8b1; }
+.minibar .mb-f { fill: var(--accent); }
+.minibar .mb-f.over { fill: var(--danger); }
+.minibar .mb-v { font-weight: 700; fill: var(--text); }
+.minibar .mb-v.over { fill: var(--danger); }
+@media (prefers-color-scheme: dark) { .minibar .mb-h { fill: #4b5b54; } }
+
+.copy-btn {
+  margin-top: 10px; width: 100%; padding: 11px 14px; border-radius: 11px; border: none;
+  background: var(--fill); color: var(--fill-fg); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.copy-btn:active { opacity: .85; }
+.copy-btn.copied { background: var(--fill-2); }
+
+.empty-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 28px 20px 22px; text-align: center; }
+.empty-ico { font-size: 34px; line-height: 1; }
+.empty-card h2 { font-size: 17px; margin: 10px 0 6px; }
+.empty-card p { font-size: 13px; color: var(--muted); line-height: 1.65; margin: 0 0 10px; }
+.empty-rules { font-size: 12px; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 14px 0 16px; color: var(--text); line-height: 1.6; text-align: left; }
+.empty-rules b { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; font-weight: 600; }
+.empty-note { font-size: 11.5px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+
+.foot { font-size: 11.5px; color: var(--muted); text-align: center; margin: 18px 4px 0; line-height: 1.6; }
+
+/* ---------- Sheet ---------- */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.sheet {
+  width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--surface);
+  border-radius: 20px 20px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
+}
+.sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: var(--border); margin: 4px auto 12px; }
+.sheet h2 { font-size: 17px; margin: 0 0 4px; }
+.sheet-note { font-size: 12px; color: var(--muted); margin: 0 0 14px; line-height: 1.5; }
+.rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rule-field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; line-height: 1.35; }
+.rule-field input {
+  width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 600;
+}
+.rule-field input:focus { outline: none; border-color: var(--accent); }
+.toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 14px 0 4px; font-weight: 600; }
+.toggle-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+.rule-summary { font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 9px 11px; margin: 10px 0 14px; line-height: 1.55; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 6px; }
+.sheet-actions > * { flex: 1; }
+.sheet-sep { border: none; border-top: 1px solid var(--border); margin: 16px 0 12px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px);
+  background: #1f2a26; color: #fff; font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 99px;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 80; max-width: 88vw; text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-color-scheme: dark) { .toast { background: #e6efe9; color: #16201c; } }
+@media (min-width: 520px) {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Lock screen ===== -->
+<div id="lockScreen" class="lock-wrap">
+  <div class="lock-card">
+    <div class="lock-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="32" height="32">
+        <rect x="6" y="9" width="36" height="33" rx="6" fill="#fff"/>
+        <rect x="14" y="4.5" width="5" height="9" rx="2.5" fill="#fff"/>
+        <rect x="29" y="4.5" width="5" height="9" rx="2.5" fill="#fff"/>
+        <rect x="9" y="18.4" width="30" height="2.6" fill="#2f6b55"/>
+        <path d="M16 31.5l6 5.5 11-11.5" fill="none" stroke="#2f6b55" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h1>シフトチェック</h1>
+    <p>AES-256-GCMで暗号化されています。<br>パスコードを入力すると端末内で復号されます。</p>
+    <form id="unlockForm">
+      <input id="pwInput" class="pw-input" type="password" placeholder="パスコード" autocomplete="current-password" required>
+      <label class="remember-row">
+        <input id="rememberChk" type="checkbox"> この端末にパスコードを保存する
+      </label>
+      <button id="unlockBtn" class="btn" type="submit">ロック解除</button>
+    </form>
+    <div id="lockErr" class="err" role="alert"></div>
+    <button id="lockSampleBtn" class="link-btn" type="button">パスコードなしでサンプルを見る</button>
+  </div>
+</div>
+
+<!-- ===== App ===== -->
+<div id="appScreen" class="app hidden">
+  <div class="topbar">
+    <div>
+      <h1>シフトチェック</h1>
+      <div id="updatedSub" class="topbar-sub">-</div>
+    </div>
+    <div class="top-actions">
+      <button id="settingsBtn" class="btn-ghost" type="button" aria-label="判定ルールの設定">⚙ 設定</button>
+      <button id="refreshBtn" class="btn-ghost" type="button">更新</button>
+      <button id="lockBtn" class="btn-ghost" type="button">🔒</button>
+    </div>
+  </div>
+
+  <div id="sampleBanner" class="banner hidden" role="status">
+    <span>サンプルデータを表示中（架空の数字です）</span>
+    <button id="exitSampleBtn" class="banner-btn" type="button">やめる</button>
+  </div>
+
+  <div id="kpiBar" class="kpi-grid hidden"></div>
+  <div id="chips" class="chips hidden"></div>
+  <div id="dayList" class="list"></div>
+
+  <div id="emptyState" class="hidden">
+    <div class="empty-card">
+      <div class="empty-ico" aria-hidden="true">📊</div>
+      <h2>データの取り込み待ちです</h2>
+      <p id="emptyNote">過去3年分の売上データとシフト表を受け取ったら、日ごとに「ヘルプを出すべきか」を判定してここに表示します。</p>
+      <div class="empty-rules"><b>いまの判定ルール</b><span id="emptyRules"></span></div>
+      <button id="emptySampleBtn" class="btn" type="button">サンプル表示で試す</button>
+      <div class="empty-note">サンプルは架空の数字で、実際のデータとは混ざりません。</div>
+    </div>
+  </div>
+
+  <div id="footNote" class="foot hidden"></div>
+</div>
+
+<!-- ===== Settings sheet ===== -->
+<div id="sheetBg" class="modal-bg hidden">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="判定ルール">
+    <div class="sheet-handle"></div>
+    <h2>判定ルール</h2>
+    <p class="sheet-note">変更はこの端末に保存され、表示中のデータにすぐ反映されます。倍率は「過去3年平均の売上」に対する今年の予測売上の比です。</p>
+    <div class="rule-grid">
+      <div class="rule-field"><label for="rKitchen">キッチン最低人数</label><input id="rKitchen" type="number" inputmode="numeric" min="0" max="30" step="1"></div>
+      <div class="rule-field"><label for="rFloorNormal">フロア最低人数（通常）</label><input id="rFloorNormal" type="number" inputmode="numeric" min="0" max="30" step="1"></div>
+      <div class="rule-field"><label for="rFloorBusy">フロア最低人数（繁忙）</label><input id="rFloorBusy" type="number" inputmode="numeric" min="0" max="30" step="1"></div>
+      <div class="rule-field"><label for="rBusyThreshold">繁忙ライン（倍率）</label><input id="rBusyThreshold" type="number" inputmode="decimal" min="1" max="5" step="0.05"></div>
+      <div class="rule-field"><label for="rSuperBusy">超繁忙ライン（倍率）</label><input id="rSuperBusy" type="number" inputmode="decimal" min="1" max="5" step="0.05"></div>
+    </div>
+    <label class="toggle-row"><input id="rWeekend" type="checkbox"> 土日祝は繁忙として扱う</label>
+    <div id="ruleSummary" class="rule-summary"></div>
+    <div class="sheet-actions">
+      <button id="rReset" class="btn-ghost" type="button">初期値に戻す</button>
+      <button id="rClose" class="btn" type="button">閉じる</button>
+    </div>
+    <hr class="sheet-sep">
+    <label class="toggle-row"><input id="sSample" type="checkbox"> サンプル表示で試す（架空のデータ）</label>
+    <p class="sheet-note" style="margin:6px 0 0">サンプルは画面の中だけで、実際のデータとは混ざりません。</p>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= constants ================= */
+  var LS_PW = 'sc_pwa_pw_v1';
+  var SS_PW = 'sc_pwa_pw_sess_v1';
+  var LS_RULES = 'sc_pwa_rules_v1';
+  var WD = ['日', '月', '火', '水', '木', '金', '土'];
+  var BUSY_ORDER = { '通常': 0, '繁忙': 1, '超繁忙': 2 };
+  var STATUS_ORDER = { ok: 0, warn: 1, help: 2 };
+  var STATUS_LABEL = { ok: 'OK', warn: '注意', help: '要ヘルプ' };
+  var BUSY_CLASS = { '通常': 'b-normal', '繁忙': 'b-busy', '超繁忙': 'b-super' };
+  var DEFAULT_RULES = { kitchenMin: 2, floorNormalMin: 1, floorBusyMin: 2, busyThreshold: 1.2, superBusyThreshold: 1.5, weekendBusy: true };
+  var WARN_FACTOR = 0.9; // 繁忙ラインの 90% 以上で「注意」
+
+  /* ================= sample data (架空・クライアント内のみ) ================= */
+  var SAMPLE = {
+    app: 'shift-check',
+    sample: true,
+    status: 'ready',
+    rules: { kitchenMin: 2, floorNormalMin: 1, floorBusyMin: 2, busyThreshold: 1.2, superBusyThreshold: 1.5, weekendBusy: true },
+    historySummary: { years: 3, note: 'サンプル（架空の数字）: 過去3年の同日・同曜日の平均売上と比較' },
+    days: [
+      { date: '2027-01-01', holiday: true, holidayName: '元日', kitchen: 1, floor: 1, historyAvgSales: 115000, forecastSales: 178250 },
+      { date: '2027-01-02', event: '正月', kitchen: 2, floor: 1, historyAvgSales: 130000, forecastSales: 166400 },
+      { date: '2027-01-03', event: '正月', kitchen: 2, floor: 2, historyAvgSales: 125000, forecastSales: 147500 },
+      { date: '2027-01-04', kitchen: 2, floor: 1, historyAvgSales: 95000, forecastSales: 81700 },
+      { date: '2027-01-05', kitchen: 2, floor: 1, historyAvgSales: 100000, forecastSales: 110000 },
+      {
+        date: '2027-01-06', historyAvgSales: 155000, forecastSales: 198600, slots: [
+          { label: 'ランチ', start: '10:00', end: '15:00', kitchen: 2, floor: 1, historyAvgSales: 70000, forecastSales: 84700 },
+          { label: 'ディナー', start: '17:00', end: '22:00', kitchen: 1, floor: 1, historyAvgSales: 85000, forecastSales: 113900 }
+        ]
+      },
+      { date: '2027-01-07', kitchen: 2, floor: 1, historyAvgSales: 90000, forecastSales: 81900 },
+      {
+        date: '2027-01-08', historyAvgSales: 155000, forecastSales: 232800, slots: [
+          { label: 'ランチ', start: '10:00', end: '15:00', kitchen: 2, floor: 1, historyAvgSales: 60000, forecastSales: 73200 },
+          { label: 'ディナー', start: '17:00', end: '22:00', kitchen: 2, floor: 2, historyAvgSales: 95000, forecastSales: 159600 }
+        ]
+      },
+      { date: '2027-01-09', kitchen: 2, floor: 1, historyAvgSales: 140000, forecastSales: 161000 },
+      { date: '2027-01-10', kitchen: 1, floor: 2, historyAvgSales: 135000, forecastSales: 167400 },
+      { date: '2027-01-11', holiday: true, holidayName: '成人の日', kitchen: 2, floor: 2, historyAvgSales: 120000, forecastSales: 159600 },
+      { date: '2027-01-12', kitchen: 2, floor: 1, historyAvgSales: 105000, forecastSales: 124950 },
+      { date: '2027-01-13', kitchen: 2, floor: 1, historyAvgSales: 100000, forecastSales: 78000 },
+      { date: '2027-01-14', kitchen: 2, floor: 1, historyAvgSales: 98000, forecastSales: 102900 }
+    ]
+  };
+
+  /* ================= state ================= */
+  var state = {
+    mode: 'lock',      // 'lock' | 'real' | 'sample'
+    realData: null,
+    filter: 'all',
+    evals: [],
+    overrides: {
+      real: loadJson(LS_RULES + ':real', {}),
+      sample: loadJson(LS_RULES + ':sample', {})
+    }
+  };
+
+  /* ================= helpers ================= */
+  function $(id) { return document.getElementById(id); }
+  function loadJson(k, fb) {
+    try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return (v && typeof v === 'object') ? v : fb; } catch (e) { return fb; }
+  }
+  function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    });
+  }
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+  function fmtMult(x) { return String(Math.round(x * 100) / 100); }
+  function fmtPct(r) {
+    var p = Math.round((r - 1) * 100);
+    return (p >= 0 ? '+' : '') + p + '%';
+  }
+  function fmtYen(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return '';
+    return '¥' + Math.round(n).toLocaleString('ja-JP');
+  }
+  function fmtUpdated(iso) {
+    if (!iso) return '';
+    var dt = new Date(iso);
+    if (isNaN(dt.getTime())) return String(iso);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return dt.getFullYear() + '/' + p(dt.getMonth() + 1) + '/' + p(dt.getDate()) + ' ' + p(dt.getHours()) + ':' + p(dt.getMinutes());
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(b64);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function validateBusy(v) { return typeof v === 'string' && BUSY_ORDER[v] !== undefined; }
+
+  /* ================= data / rules ================= */
+  function currentData() {
+    if (state.mode === 'sample') return SAMPLE;
+    if (state.mode === 'real') return state.realData;
+    return null;
+  }
+  function modeKey() { return state.mode === 'sample' ? 'sample' : 'real'; }
+
+  function sanitizeRules(r) {
+    var out = {
+      kitchenMin: clamp(numOrNull(r.kitchenMin) == null ? 2 : numOrNull(r.kitchenMin), 0, 30),
+      floorNormalMin: clamp(numOrNull(r.floorNormalMin) == null ? 1 : numOrNull(r.floorNormalMin), 0, 30),
+      floorBusyMin: clamp(numOrNull(r.floorBusyMin) == null ? 2 : numOrNull(r.floorBusyMin), 0, 30),
+      busyThreshold: clamp(numOrNull(r.busyThreshold) == null ? 1.2 : numOrNull(r.busyThreshold), 1.0, 5),
+      superBusyThreshold: clamp(numOrNull(r.superBusyThreshold) == null ? 1.5 : numOrNull(r.superBusyThreshold), 1.0, 5),
+      weekendBusy: !(r.weekendBusy === false)
+    };
+    if (out.superBusyThreshold < out.busyThreshold) out.superBusyThreshold = out.busyThreshold;
+    return out;
+  }
+  function currentRules() {
+    var d = currentData() || {};
+    var base = Object.assign({}, DEFAULT_RULES, (d.rules && typeof d.rules === 'object') ? d.rules : {});
+    var ov = state.overrides[modeKey()] || {};
+    return sanitizeRules(Object.assign({}, base, ov));
+  }
+  function rulesSummary(r) {
+    return 'キッチン最低 ' + r.kitchenMin + '名 ／ フロア 通常 ' + r.floorNormalMin + '名・繁忙 ' + r.floorBusyMin +
+      '名 ／ 繁忙基準 過去3年平均×' + fmtMult(r.busyThreshold) +
+      (r.weekendBusy ? ' ／ 土日祝は繁忙扱い' : '');
+  }
+
+  /* ================= judgment ================= */
+  function parseISO(iso) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(iso || '').trim());
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], da = +m[3];
+    var dt = new Date(Date.UTC(y, mo - 1, da));
+    if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) return null;
+    return { y: y, m: mo, d: da, wd: dt.getUTCDay() };
+  }
+  function isHoliday(d) { return d.holiday === true || !!d.holidayName; }
+  function isWeekendOrHoliday(day, di) { return isHoliday(day) || di.wd === 0 || di.wd === 6; }
+
+  function ratioOf(u) {
+    if (!u || typeof u !== 'object') return null;
+    var sr = numOrNull(u.salesRatio);
+    if (sr !== null && sr > 0) return sr;
+    var h = numOrNull(u.historyAvgSales), f = numOrNull(u.forecastSales);
+    if (h !== null && h > 0 && f !== null) return f / h;
+    return null;
+  }
+  function labelFromRatio(r, rules) {
+    if (r == null) return '通常';
+    if (r >= rules.superBusyThreshold) return '超繁忙';
+    if (r >= rules.busyThreshold) return '繁忙';
+    return '通常';
+  }
+  function weekendReason(day, di) {
+    if (day.holiday || day.holidayName) return '祝日（' + (day.holidayName || day.holiday || '祝日') + '）・繁忙';
+    if (di.wd === 0) return '日曜・繁忙';
+    if (di.wd === 6) return '土曜・繁忙';
+    return '土日祝・繁忙';
+  }
+  function busyFor(day, di, unit, isSlot, rules) {
+    var out = { label: '通常', viaRatio: false, viaWeekend: false, explicit: false };
+    var weekend = rules.weekendBusy && isWeekendOrHoliday(day, di);
+    if (unit && validateBusy(unit.busyLabel)) {
+      out.label = unit.busyLabel; out.explicit = true;
+    } else {
+      var r = ratioOf(unit);
+      var dr = isSlot ? ratioOf(day) : null;
+      var eff = r != null ? r : dr;
+      if (eff != null) {
+        var l = labelFromRatio(eff, rules);
+        if (l !== '通常') { out.label = l; out.viaRatio = true; }
+        if (weekend && BUSY_ORDER[out.label] < 1) { out.label = '繁忙'; out.viaWeekend = true; }
+      } else if (isSlot && validateBusy(day.busyLabel)) {
+        out.label = day.busyLabel; out.explicit = true;
+      } else if (weekend) {
+        out.label = '繁忙'; out.viaWeekend = true;
+      }
+    }
+    if (isSlot && validateBusy(day.busyLabel) && BUSY_ORDER[day.busyLabel] > BUSY_ORDER[out.label]) {
+      out.label = day.busyLabel; out.explicit = true; out.viaRatio = false; out.viaWeekend = false;
+    }
+    return out;
+  }
+
+  function evaluateUnit(day, di, unit, isSlot, rules, idx) {
+    var ownRatio = ratioOf(unit);
+    var ratio = ownRatio != null ? ownRatio : (isSlot ? ratioOf(day) : null);
+    var bi = busyFor(day, di, unit, isSlot, rules);
+    var busy = bi.label;
+    var k = numOrNull(unit.kitchen);
+    var f = numOrNull(unit.floor);
+    var needK = rules.kitchenMin;
+    var needF = (busy === '通常') ? rules.floorNormalMin : rules.floorBusyMin;
+    var kShort = (k == null) ? 0 : Math.max(0, Math.round(needK - k));
+    var fShort = (f == null) ? 0 : Math.max(0, Math.round(needF - f));
+    var hist = numOrNull(unit.historyAvgSales);
+    var fc = numOrNull(unit.forecastSales);
+
+    var status = 'ok';
+    if (kShort > 0 || fShort > 0) status = 'help';
+    else if (ratio != null && ratio < rules.busyThreshold && ratio >= rules.busyThreshold * WARN_FACTOR) status = 'warn';
+
+    var title;
+    if (isSlot) {
+      var t = (unit.start && unit.end) ? (unit.start + '〜' + unit.end) : '';
+      title = [unit.label || '時間帯', t].filter(Boolean).join(' ');
+    } else {
+      title = day.hours ? String(day.hours) : '終日';
+    }
+
+    var parts = [];
+    if (ratio != null) parts.push('過去3年平均比 ' + fmtPct(ratio));
+    if (bi.explicit) parts.push('判定: ' + busy + '（データ指定）');
+    else if (bi.viaRatio) parts.push(busy === '超繁忙' ? ('超繁忙判定（基準×' + fmtMult(rules.superBusyThreshold) + '以上）') : ('繁忙判定（基準×' + fmtMult(rules.busyThreshold) + '以上）'));
+    if (bi.viaWeekend) parts.push(weekendReason(day, di));
+    if (status === 'warn' && ratio != null) parts.push('繁忙ライン（×' + fmtMult(rules.busyThreshold) + '）まであと' + Math.max(1, Math.round((rules.busyThreshold - ratio) * 100)) + '%');
+    if (kShort > 0) parts.push('キッチン' + kShort + '名不足（配置' + k + '名／必要' + needK + '名）');
+    if (fShort > 0) parts.push('フロア' + fShort + '名不足（配置' + f + '名／必要' + needF + '名）');
+    if (unit && unit.note) parts.push(String(unit.note));
+    if (!parts.length) parts.push('不足なし');
+
+    return {
+      idx: idx, isSlot: isSlot, title: title, busy: busy, bi: bi, status: status,
+      k: k, f: f, needK: needK, needF: needF, kShort: kShort, fShort: fShort,
+      ratio: ratio, hist: hist, fc: fc, reason: parts.join(' ・ ')
+    };
+  }
+
+  function evaluateDay(day, rules) {
+    if (!day || typeof day !== 'object') return null;
+    var di = parseISO(day.date);
+    if (!di) return null;
+    var slots = (Array.isArray(day.slots) && day.slots.length) ? day.slots.slice() : null;
+    if (slots) slots.sort(function (a, b) { return String(a.start || '').localeCompare(String(b.start || '')); });
+    var src = slots || [day];
+    var units = src.map(function (u, i) { return evaluateUnit(day, di, u, !!slots, rules, i); });
+
+    var badge = '通常', status = 'ok';
+    units.forEach(function (u) {
+      if (BUSY_ORDER[u.busy] > BUSY_ORDER[badge]) badge = u.busy;
+      if (STATUS_ORDER[u.status] > STATUS_ORDER[status]) status = u.status;
+    });
+    if (validateBusy(day.busyLabel) && BUSY_ORDER[day.busyLabel] > BUSY_ORDER[badge]) badge = day.busyLabel;
+
+    var kShort = 0, fShort = 0;
+    units.forEach(function (u) { kShort += u.kShort; fShort += u.fShort; });
+
+    return {
+      day: day, di: di, units: units, badge: badge, status: status,
+      kShort: kShort, fShort: fShort, ratio: ratioOf(day),
+      hasSlots: !!slots
+    };
+  }
+
+  /* ================= render ================= */
+  function render() {
+    var d = currentData();
+    if (!d) return;
+    var sample = state.mode === 'sample';
+    var rules = currentRules();
+
+    $('lockScreen').classList.add('hidden');
+    $('appScreen').classList.remove('hidden');
+
+    $('updatedSub').textContent = sample ? 'サンプルデータ（架空の数字）' : ('最終更新: ' + (fmtUpdated(d.updatedAt) || '-'));
+    $('sampleBanner').classList.toggle('hidden', !sample);
+
+    var days = Array.isArray(d.days) ? d.days : [];
+    var evals = days.map(function (x) { return evaluateDay(x, rules); })
+      .filter(Boolean)
+      .sort(function (a, b) { return String(a.day.date).localeCompare(String(b.day.date)); });
+    state.evals = evals;
+
+    var empty = evals.length === 0;
+    $('emptyState').classList.toggle('hidden', !empty);
+    $('kpiBar').classList.toggle('hidden', empty);
+    $('chips').classList.toggle('hidden', empty);
+    $('footNote').classList.toggle('hidden', empty);
+
+    if (empty) {
+      $('dayList').innerHTML = '';
+      $('emptyNote').textContent = d.dataSourceNote || '過去3年分の売上データとシフト表を受け取ったら、日ごとに「ヘルプを出すべきか」を判定してここに表示します。';
+      $('emptyRules').textContent = rulesSummary(rules);
+      return;
+    }
+
+    // ---- KPI ----
+    var helpDays = evals.filter(function (e) { return e.status === 'help'; }).length;
+    var kUnits = 0, fUnits = 0, kDays = 0, fDays = 0;
+    evals.forEach(function (e) {
+      var ku = e.units.filter(function (u) { return u.kShort > 0; }).length;
+      var fu = e.units.filter(function (u) { return u.fShort > 0; }).length;
+      kUnits += ku; fUnits += fu;
+      if (ku) kDays++; if (fu) fDays++;
+    });
+    var busyDays = evals.filter(function (e) { return e.badge !== '通常'; }).length;
+    var scope = scopeLabel(evals);
+
+    $('kpiBar').innerHTML =
+      '<div class="kpi k-help ' + (helpDays ? '' : 'zero') + '"><div class="kpi-num">' + helpDays + '</div><div class="kpi-lbl">要ヘルプ日数</div><div class="kpi-sub">' + esc(scope) + '・' + evals.length + '日中</div></div>' +
+      '<div class="kpi k-kitchen ' + (kUnits ? '' : 'zero') + '"><div class="kpi-num">' + kUnits + '</div><div class="kpi-lbl">キッチン不足枠</div><div class="kpi-sub">' + kDays + '日で発生</div></div>' +
+      '<div class="kpi k-floor ' + (fUnits ? '' : 'zero') + '"><div class="kpi-num">' + fUnits + '</div><div class="kpi-lbl">フロア不足枠</div><div class="kpi-sub">' + fDays + '日で発生</div></div>' +
+      '<div class="kpi k-busy ' + (busyDays ? '' : 'zero') + '"><div class="kpi-num">' + busyDays + '</div><div class="kpi-lbl">繁忙判定日数</div><div class="kpi-sub">' + evals.length + '日中</div></div>';
+
+    // ---- chips ----
+    var defs = [
+      ['all', 'すべて (' + evals.length + ')'],
+      ['help', '要ヘルプのみ (' + helpDays + ')'],
+      ['kitchen', 'キッチン不足 (' + kDays + ')'],
+      ['floor', 'フロア不足 (' + fDays + ')'],
+      ['busy', '繁忙日のみ (' + busyDays + ')']
+    ];
+    $('chips').innerHTML = defs.map(function (p) {
+      return '<button class="chip ' + (state.filter === p[0] ? 'active' : '') + '" type="button" data-f="' + p[0] + '">' + esc(p[1]) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call($('chips').querySelectorAll('.chip'), function (b) {
+      b.addEventListener('click', function () { state.filter = b.getAttribute('data-f'); render(); });
+    });
+
+    // ---- list ----
+    var shown = evals;
+    if (state.filter === 'help') shown = evals.filter(function (e) { return e.status === 'help'; });
+    else if (state.filter === 'kitchen') shown = evals.filter(function (e) { return e.kShort > 0; });
+    else if (state.filter === 'floor') shown = evals.filter(function (e) { return e.fShort > 0; });
+    else if (state.filter === 'busy') shown = evals.filter(function (e) { return e.badge !== '通常'; });
+
+    var listEl = $('dayList');
+    if (!shown.length) {
+      listEl.innerHTML = '<div class="empty">条件に合う日はありません</div>';
+    } else {
+      listEl.innerHTML = shown.map(function (e) { return dayCard(e, rules); }).join('');
+      Array.prototype.forEach.call(listEl.querySelectorAll('.copy-btn'), function (btn) {
+        btn.addEventListener('click', function () { handleCopy(btn); });
+      });
+    }
+
+    // ---- footer ----
+    var foot = '判定ルール: ' + rulesSummary(rules);
+    if (d.historySummary && d.historySummary.note) foot += '<br>' + esc(d.historySummary.note);
+    $('footNote').innerHTML = foot;
+  }
+
+  function scopeLabel(evals) {
+    var a = evals[0].di, b = evals[evals.length - 1].di;
+    if (a.y === b.y && a.m === b.m) return a.y + '年' + a.m + '月';
+    if (a.y === b.y) return a.y + '年' + a.m + '〜' + b.m + '月';
+    return a.y + '年' + a.m + '月〜' + b.y + '年' + b.m + '月';
+  }
+
+  function dayCard(e, rules) {
+    var di = e.di;
+    var wdCls = (di.wd === 0 || isHoliday(e.day)) ? 'wd-hol' : (di.wd === 6 ? 'wd-sat' : '');
+    var hasSlots = e.hasSlots;
+    var name = e.day.holidayName || e.day.event || (hasSlots ? '' : e.units[0].title);
+    var dayRatio = e.ratio;
+    var sub = (hasSlots && dayRatio != null) ? ('1日平均 過去3年平均比 ' + fmtPct(dayRatio)) : '';
+    var units = e.units.map(function (u) { return unitBlock(e, u, hasSlots, rules); }).join('');
+    return '<article class="day">' +
+      '<div class="day-head">' +
+        '<div class="date-box"><span class="date-num">' + di.m + '/' + di.d + '</span><span class="date-wd ' + wdCls + '">' + WD[di.wd] + '</span></div>' +
+        '<div class="day-title">' + (name ? '<div class="day-name">' + esc(name) + '</div>' : '') + (sub ? '<div class="day-sub">' + esc(sub) + '</div>' : '') + '</div>' +
+        '<div class="day-badges"><span class="badge ' + BUSY_CLASS[e.badge] + '">' + esc(e.badge) + '</span><span class="badge st-' + e.status + '">' + STATUS_LABEL[e.status] + '</span></div>' +
+      '</div>' + units + '</article>';
+  }
+
+  function unitBlock(e, u, showHead, rules) {
+    var head = showHead ? (
+      '<div class="unit-head">' +
+        '<span class="unit-title">' + esc(u.title) + '</span>' +
+        '<span class="badge ' + BUSY_CLASS[u.busy] + '">' + esc(u.busy) + '</span>' +
+        '<span class="badge st-' + u.status + '">' + STATUS_LABEL[u.status] + '</span>' +
+      '</div>') : '';
+    var over = (u.ratio != null && u.ratio >= rules.busyThreshold);
+    var chart = (u.hist != null && u.fc != null) ? barSvg(u.hist, u.fc, over) : '';
+    var copy = (u.status === 'help') ? ('<button class="copy-btn" type="button" data-copy-date="' + esc(e.day.date) + '" data-copy-idx="' + u.idx + '">募集文をコピー</button>') : '';
+    return '<div class="unit">' + head +
+      '<div class="staff-row">' + staffChip('キッチン', u.k, u.needK, u.kShort) + staffChip('フロア', u.f, u.needF, u.fShort) + '</div>' +
+      '<div class="reason">' + esc(u.reason) + '</div>' + chart + copy +
+      '</div>';
+  }
+
+  function staffChip(role, have, need, short) {
+    var s = short > 0;
+    var haveTxt = (have == null) ? '–' : String(have);
+    return '<div class="staff-chip ' + (s ? 'short' : '') + '">' +
+      '<div class="sc-top"><span class="sc-role">' + role + '</span><span class="sc-num"><b>' + haveTxt + '</b><i>名</i></span></div>' +
+      '<div class="sc-short"><span class="sc-need">最低' + need + '名</span>' +
+      (s ? ('<span class="sc-bad">▲' + short + '名不足</span>') : '<span class="sc-ok">✓ 充足</span>') + '</div>' +
+      '</div>';
+  }
+
+  function barSvg(hist, fc, over) {
+    var max = Math.max(hist || 0, fc || 0) || 1;
+    var barX = 84, barW = 128, valX = 318;
+    var hw = Math.max(4, Math.round(barW * Math.max(0, hist) / max));
+    var fw = Math.max(4, Math.round(barW * Math.max(0, fc) / max));
+    return '<svg class="minibar" viewBox="0 0 320 40" role="img" aria-label="過去3年平均と今年予測の比較">' +
+      '<text x="0" y="12">過去3年平均</text>' +
+      '<rect class="mb-h" x="' + barX + '" y="4" width="' + hw + '" height="9" rx="4.5"></rect>' +
+      '<text class="mb-v" x="' + valX + '" y="12" text-anchor="end">' + esc(fmtYen(hist)) + '</text>' +
+      '<text x="0" y="32">今年実績予測</text>' +
+      '<rect class="mb-f' + (over ? ' over' : '') + '" x="' + barX + '" y="24" width="' + fw + '" height="9" rx="4.5"></rect>' +
+      '<text class="mb-v' + (over ? ' over' : '') + '" x="' + valX + '" y="32" text-anchor="end">' + esc(fmtYen(fc)) + '</text>' +
+      '</svg>';
+  }
+
+  /* ================= copy ================= */
+  function helpText(e, u) {
+    var di = e.di;
+    var when = di.y + '/' + di.m + '/' + di.d + '(' + WD[di.wd] + ')';
+    var lines = [];
+    lines.push('【ヘルプ募集】' + when + ' ' + u.title);
+    if (u.kShort > 0) lines.push('・キッチン ' + u.kShort + '名不足（配置' + u.k + '名／必要' + u.needK + '名）');
+    if (u.fShort > 0) lines.push('・フロア ' + u.fShort + '名不足（配置' + u.f + '名／必要' + u.needF + '名）');
+    var sub = [];
+    if (u.ratio != null) sub.push('過去3年平均比 ' + fmtPct(u.ratio));
+    if (u.busy !== '通常') sub.push(u.busy);
+    var ev = e.day.holidayName || e.day.event;
+    if (ev) sub.push(ev);
+    if (sub.length) lines.push('判定: ' + sub.join('・'));
+    lines.push('ご協力お願いします。');
+    return lines.join('\n');
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function handleCopy(btn) {
+    var date = btn.getAttribute('data-copy-date');
+    var idx = btn.getAttribute('data-copy-idx');
+    var e = null, u = null;
+    state.evals.forEach(function (x) { if (String(x.day.date) === date) e = x; });
+    if (e) e.units.forEach(function (x) { if (String(x.idx) === idx) u = x; });
+    if (!e || !u) return;
+    var text = helpText(e, u);
+    copyText(text).then(function (ok) {
+      if (ok) {
+        toast('募集文をコピーしました');
+        btn.textContent = '✓ コピーしました';
+        btn.classList.add('copied');
+        setTimeout(function () { btn.textContent = '募集文をコピー'; btn.classList.remove('copied'); }, 1600);
+      } else {
+        toast('コピーできませんでした。表示された文を長押しでコピーしてください');
+      }
+    });
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2000);
+  }
+
+  /* ================= crypto / unlock ================= */
+  function fetchAndDecrypt(passphrase) {
+    return fetch('./data.enc.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('NETWORK');
+      return res.json();
+    }, function () { throw new Error('NETWORK'); }).then(function (enc) {
+      var salt = b64ToBytes(enc.salt);
+      var iv = b64ToBytes(enc.iv);
+      var ct = b64ToBytes(enc.ct);
+      var encUtf8 = new TextEncoder();
+      return crypto.subtle.importKey('raw', encUtf8.encode(passphrase), 'PBKDF2', false, ['deriveKey']).then(function (keyMat) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: enc.iter || 300000, hash: 'SHA-256' },
+          keyMat,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['decrypt']
+        );
+      }).then(function (key) {
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+      }).then(function (pt) {
+        try { return JSON.parse(new TextDecoder().decode(pt)); }
+        catch (err) { throw new Error('DECRYPT'); }
+      }, function () { throw new Error('DECRYPT'); });
+    });
+  }
+
+  function tryUnlock(pw, remember) {
+    var btn = $('unlockBtn');
+    var err = $('lockErr');
+    btn.disabled = true;
+    err.textContent = '';
+    return fetchAndDecrypt(pw).then(function (data) {
+      state.realData = (data && typeof data === 'object') ? data : {};
+      state.mode = 'real';
+      state.filter = 'all';
+      try { sessionStorage.setItem(SS_PW, pw); } catch (e) {}
+      if (remember) { try { localStorage.setItem(LS_PW, pw); } catch (e) {} }
+      else { try { localStorage.removeItem(LS_PW); } catch (e) {} }
+      render();
+    }).catch(function (e) {
+      if (e && e.message === 'NETWORK') {
+        err.textContent = 'データを取得できませんでした。通信状況を確認してください';
+      } else {
+        err.textContent = 'パスコードが違うか、復号できませんでした';
+        try { sessionStorage.removeItem(SS_PW); localStorage.removeItem(LS_PW); } catch (x) {}
+      }
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function lockApp() {
+    try { sessionStorage.removeItem(SS_PW); localStorage.removeItem(LS_PW); } catch (e) {}
+    state.realData = null;
+    state.evals = [];
+    state.mode = 'lock';
+    state.filter = 'all';
+    $('pwInput').value = '';
+    $('lockErr').textContent = '';
+    $('appScreen').classList.add('hidden');
+    $('lockScreen').classList.remove('hidden');
+    closeSheet();
+    $('dayList').innerHTML = '';
+  }
+
+  function enterSample() {
+    state.mode = 'sample';
+    state.filter = 'all';
+    render();
+  }
+  function exitSample() {
+    if (state.realData) {
+      state.mode = 'real';
+      state.filter = 'all';
+      render();
+    } else {
+      lockApp();
+    }
+  }
+
+  /* ================= settings sheet ================= */
+  function fillSheet() {
+    var r = currentRules();
+    $('rKitchen').value = r.kitchenMin;
+    $('rFloorNormal').value = r.floorNormalMin;
+    $('rFloorBusy').value = r.floorBusyMin;
+    $('rBusyThreshold').value = r.busyThreshold;
+    $('rSuperBusy').value = r.superBusyThreshold;
+    $('rWeekend').checked = r.weekendBusy;
+    $('sSample').checked = (state.mode === 'sample');
+    $('ruleSummary').textContent = rulesSummary(r);
+  }
+  function openSheet() {
+    fillSheet();
+    $('sheetBg').classList.remove('hidden');
+  }
+  function closeSheet() {
+    $('sheetBg').classList.add('hidden');
+  }
+  function applySheet() {
+    var key = modeKey();
+    var next = Object.assign({}, state.overrides[key] || {});
+    function setIf(field, id, lo, hi) {
+      var v = $(id).value;
+      if (v === '') return;
+      var n = Number(v);
+      if (!isFinite(n)) return;
+      next[field] = clamp(n, lo, hi);
+    }
+    setIf('kitchenMin', 'rKitchen', 0, 30);
+    setIf('floorNormalMin', 'rFloorNormal', 0, 30);
+    setIf('floorBusyMin', 'rFloorBusy', 0, 30);
+    setIf('busyThreshold', 'rBusyThreshold', 1.0, 5);
+    setIf('superBusyThreshold', 'rSuperBusy', 1.0, 5);
+    next.weekendBusy = $('rWeekend').checked;
+    state.overrides[key] = next;
+    saveJson(LS_RULES + ':' + key, next);
+    $('ruleSummary').textContent = rulesSummary(currentRules());
+    render();
+  }
+  function resetRules() {
+    var key = modeKey();
+    state.overrides[key] = {};
+    saveJson(LS_RULES + ':' + key, {});
+    fillSheet();
+    render();
+    toast('判定ルールを初期値に戻しました');
+  }
+
+  /* ================= wiring ================= */
+  $('unlockForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    tryUnlock($('pwInput').value, $('rememberChk').checked);
+  });
+  $('lockSampleBtn').addEventListener('click', function () {
+    $('lockErr').textContent = '';
+    enterSample();
+  });
+  $('lockBtn').addEventListener('click', lockApp);
+  $('refreshBtn').addEventListener('click', function () {
+    if (state.mode === 'sample') { render(); toast('サンプルを再表示しました'); return; }
+    var pw = null;
+    try { pw = sessionStorage.getItem(SS_PW) || localStorage.getItem(LS_PW); } catch (e) {}
+    if (!pw) { lockApp(); return; }
+    var remembered = false;
+    try { remembered = !!localStorage.getItem(LS_PW); } catch (e) {}
+    tryUnlock(pw, remembered);
+  });
+  $('settingsBtn').addEventListener('click', openSheet);
+  $('rClose').addEventListener('click', closeSheet);
+  $('rReset').addEventListener('click', resetRules);
+  $('sheetBg').addEventListener('click', function (ev) { if (ev.target === $('sheetBg')) closeSheet(); });
+  ['rKitchen', 'rFloorNormal', 'rFloorBusy', 'rBusyThreshold', 'rSuperBusy'].forEach(function (id) {
+    $(id).addEventListener('input', applySheet);
+  });
+  $('rWeekend').addEventListener('change', applySheet);
+  $('sSample').addEventListener('change', function (ev) {
+    if (ev.target.checked) enterSample(); else exitSample();
+    if (state.mode === 'lock') return;
+    fillSheet();
+  });
+  $('exitSampleBtn').addEventListener('click', function () { exitSample(); if (state.mode !== 'lock') fillSheet(); });
+  $('emptySampleBtn').addEventListener('click', enterSample);
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  }
+
+  // 保存済みパスコードがあれば自動でロック解除を試す
+  var savedPw = null;
+  try { savedPw = sessionStorage.getItem(SS_PW) || localStorage.getItem(LS_PW); } catch (e) {}
+  if (savedPw) {
+    var remembered = false;
+    try { remembered = !!localStorage.getItem(LS_PW); } catch (e) {}
+    tryUnlock(savedPw, remembered);
+  }
+})();
+</script>
+</body>
+</html>
